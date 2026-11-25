@@ -7,3 +7,11 @@ __pycache__/
 .ipynb_checkpoints/
 .vscode/
 .cache/
+cv_final/data_ext/
+cv_final/data_btc_tta/
+cv_final/artifacts/
+*.pt
+*.pth
+*.onnx
+*.tflite
+
