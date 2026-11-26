@@ -9,15 +9,16 @@
 #define VOCAB_DATA       vocab            /* vocab.cc: vocab[k] co token id k+2 */
 #define VOCAB_LEN        vocab_len
 
-#define DET_ARENA_KB     2048   /* PSRAM; peak ~1.5 MB (conv1 240x320x16 int8) */
+#define DET_ARENA_KB     2048   /* PSRAM; YOLOMicroESP32 INT8 Est Peak 1288 KB */
 #define TXT_ARENA_KB     128
-#define CONF_THRESH      0.3f   /* nhu baseline.ipynb */
+#define CONF_THRESH      0.32f  /* optimal precision/recall tradeoff (96.5% P, 84.7% R, 0% neg FP) */
 #define NMS_IOU          0.5f
 
 /* Dung cac op 2 model dang dung (doc tu file .tflite). Doi model -> AllocateTensors loi se bao op thieu */
-#define RESOLVER_SIZE    12
+#define RESOLVER_SIZE    15
 #define REGISTER_OPS(r) do { \
-    (r).AddConv2D(); (r).AddMaxPool2D();                          /* detection */          \
+    (r).AddConv2D(); (r).AddDepthwiseConv2D(); (r).AddMaxPool2D();                          \
+    (r).AddConcatenation(); (r).AddResizeNearestNeighbor();       /* YOLOMicro detection */ \
     (r).AddLess(); (r).AddCast(); (r).AddMul(); (r).AddAdd();     /* textcnn ban onnx2tf */ \
     (r).AddGather(); (r).AddTranspose(); (r).AddPad(); (r).AddReshape();                   \
     (r).AddReduceMax(); (r).AddFullyConnected();                                           \
