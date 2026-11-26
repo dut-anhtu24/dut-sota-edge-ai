@@ -15,11 +15,12 @@
 #define NMS_IOU          0.5f
 
 /* Dung cac op 2 model dang dung (doc tu file .tflite). Doi model -> AllocateTensors loi se bao op thieu */
-#define RESOLVER_SIZE    15
+#define RESOLVER_SIZE    18
 #define REGISTER_OPS(r) do { \
     (r).AddConv2D(); (r).AddDepthwiseConv2D(); (r).AddMaxPool2D();                          \
     (r).AddConcatenation(); (r).AddResizeNearestNeighbor();       /* YOLOMicro detection */ \
-    (r).AddLess(); (r).AddCast(); (r).AddMul(); (r).AddAdd();     /* textcnn ban onnx2tf */ \
+    (r).AddLess(); (r).AddCast(); (r).AddMul(); (r).AddAdd();     /* textcnn */             \
     (r).AddGather(); (r).AddTranspose(); (r).AddPad(); (r).AddReshape();                   \
     (r).AddReduceMax(); (r).AddFullyConnected();                                           \
+    (r).AddSelectV2(); (r).AddExpandDims(); (r).AddSoftmax();                              \
 } while (0)
