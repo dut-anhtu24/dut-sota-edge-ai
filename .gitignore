@@ -10,6 +10,8 @@ __pycache__/
 cv_final/data_ext/
 cv_final/data_btc_tta/
 cv_final/artifacts/
+intent_final/data/
+intent_final/artifacts/
 *.pt
 *.pth
 *.onnx
