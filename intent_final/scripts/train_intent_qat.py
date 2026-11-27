@@ -25,7 +25,7 @@ from torch.utils.data import Dataset, DataLoader
 
 REPO_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline")
 OUT_DIR = REPO_DIR / "intent_final"
-DATA_DIR = OUT_DIR / "data"
+DATA_DIR = REPO_DIR / "datasets" / "intent_final"
 ART_DIR = OUT_DIR / "artifacts"
 ART_DIR.mkdir(parents=True, exist_ok=True)
 

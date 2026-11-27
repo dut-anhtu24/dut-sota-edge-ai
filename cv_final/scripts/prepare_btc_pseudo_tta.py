@@ -10,8 +10,8 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-TEST_IMG_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\Vòng sơ loại\data\test\images")
-OUT_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline\cv_final\data_btc_tta")
+TEST_IMG_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline\datasets\btc\test\images")
+OUT_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline\datasets\cv_btc_tta")
 LBL_DIR = OUT_DIR / "labels"
 LBL_DIR.mkdir(parents=True, exist_ok=True)
 

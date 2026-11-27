@@ -23,9 +23,9 @@ from sklearn.svm import LinearSVC
 from sklearn.calibration import CalibratedClassifierCV
 
 REPO_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline")
-BTC_DATA = REPO_DIR.parent / "Vòng sơ loại" / "data"
+BTC_DATA = REPO_DIR / "datasets" / "btc"
 OUT_DIR = REPO_DIR / "intent_final"
-DATA_DIR = OUT_DIR / "data"
+DATA_DIR = REPO_DIR / "datasets" / "intent_final"
 ART_DIR = OUT_DIR / "artifacts"
 for d in (DATA_DIR, ART_DIR):
     d.mkdir(parents=True, exist_ok=True)

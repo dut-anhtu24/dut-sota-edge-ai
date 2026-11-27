@@ -7,10 +7,8 @@ __pycache__/
 .ipynb_checkpoints/
 .vscode/
 .cache/
-cv_final/data_ext/
-cv_final/data_btc_tta/
+datasets/
 cv_final/artifacts/
-intent_final/data/
 intent_final/artifacts/
 *.pt
 *.pth

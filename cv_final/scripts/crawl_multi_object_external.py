@@ -23,7 +23,7 @@ import requests
 from ultralytics import YOLO, YOLOWorld
 
 REPO_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline")
-OUT_DIR = REPO_DIR / "cv_final" / "data_ext"
+OUT_DIR = REPO_DIR / "datasets" / "cv_ext"
 RAW_DIR = OUT_DIR / "raw"
 RAW_MULTI_DIR = OUT_DIR / "raw_multi"
 IMG_DIR = OUT_DIR / "images"

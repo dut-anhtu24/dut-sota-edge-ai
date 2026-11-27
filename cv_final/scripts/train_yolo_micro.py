@@ -39,10 +39,11 @@ from model_yolo_micro import (
 
 REPO_DIR = Path(r"D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline")
 BTC_ROOT = REPO_DIR.parent / "Vòng sơ loại"
-BTC_DATA = BTC_ROOT / "data"
+BTC_DATA = REPO_DIR / "datasets" / "btc"
 BTC_SPLITS = BTC_ROOT / "splits"
-TTA_LBL_DIR = REPO_DIR / "cv_final" / "data_btc_tta" / "labels"
-EXT_DIR = REPO_DIR / "cv_final" / "data_ext"
+TTA_LBL_DIR = REPO_DIR / "datasets" / "cv_btc_tta" / "labels"
+EXT_DIR = REPO_DIR / "datasets" / "cv_ext"
+OV_BTC_DIR = REPO_DIR / "datasets" / "ov7670_btc_noisy"
 ART_DIR = REPO_DIR / "cv_final" / "artifacts"
 ART_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -729,9 +730,21 @@ def build_datasets():
     ext_tr = [(EXT_DIR / "images" / n, EXT_DIR / "labels" / f"{Path(n).stem}.txt", False, 1.35, True) for n in ext_tr_names]
     ext_va = [(EXT_DIR / "images" / n, EXT_DIR / "labels" / f"{Path(n).stem}.txt", False, 1.0, True) for n in ext_va_names]
 
-    train_samples = btc_tr + tta_tr + (ext_tr * 20)
-    print(f"Dataset sizes -> BTC_tr: {len(btc_tr)}, BTC_TTA: {len(tta_tr)}, EXT_tr(x20): {len(ext_tr)*20} ({len(ext_tr)} unique) | "
-          f"Val_BTC: {len(btc_va)}, Val_EXT: {len(ext_va)}", flush=True)
+    # Include OV7670-noisy multi-object BTC scenes (strictly excluding any val_btc stems to avoid leakage)
+    btc_va_stems = {Path(n).stem for n in btc_va_names}
+    ov_btc_tr = []
+    if (OV_BTC_DIR / "images").exists():
+        for p in sorted((OV_BTC_DIR / "images").glob("*.jpg")):
+            base_stem = p.stem.removesuffix("_ov7670")
+            if base_stem in btc_va_stems:
+                continue
+            lp = OV_BTC_DIR / "labels" / f"{p.stem}.txt"
+            if lp.exists():
+                ov_btc_tr.append((p, lp, False, 1.15, True))
+
+    train_samples = btc_tr + tta_tr + (ext_tr * 20) + (ov_btc_tr * 3)
+    print(f"Dataset sizes -> BTC_tr: {len(btc_tr)}, BTC_TTA: {len(tta_tr)}, EXT_tr(x20): {len(ext_tr)*20} ({len(ext_tr)} unique), "
+          f"OV7670_BTC(x3): {len(ov_btc_tr)*3} ({len(ov_btc_tr)} unique) | Val_BTC: {len(btc_va)}, Val_EXT: {len(ext_va)}", flush=True)
     return train_samples, btc_tr, tta_tr, ext_tr, btc_va, ext_va
 
 
