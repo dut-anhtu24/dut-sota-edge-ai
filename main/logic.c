@@ -52,7 +52,9 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
             for (int k = 0; k < NUM_CLASSES; k++) sum += expf(v[5 + k] - v[5 + best]);
             float score = sig(v[0]) / sum;
             if (score < conf || n >= limit) continue;
-            float cx = (sig(v[1]) + x) / W, cy = (sig(v[2]) + y) / H, w = sig(v[3]), h = sig(v[4]);
+            float cx = (sig(v[1]) + x) / W, cy = (sig(v[2]) + y) / H;
+            float w = fmaxf(0.02f, fminf(1.0f, v[3]));
+            float h = fmaxf(0.02f, fminf(1.0f, v[4]));
             cand[n++] = (det_t){best, score, clamp01(cx - w / 2), clamp01(cy - h / 2),
                                 clamp01(cx + w / 2), clamp01(cy + h / 2)};
         }

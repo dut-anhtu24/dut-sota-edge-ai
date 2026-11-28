@@ -567,8 +567,8 @@ def decode_grid_numpy(out_hwc: np.ndarray, conf_thresh=0.30, nms_iou=0.50, max_d
 
     tx = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 1], -30.0, 30.0)))
     ty = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 2], -30.0, 30.0)))
-    bw = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 3], -30.0, 30.0)))
-    bh = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 4], -30.0, 30.0)))
+    bw = np.clip(out_hwc[ys, xs, 3], 0.02, 1.0)
+    bh = np.clip(out_hwc[ys, xs, 4], 0.02, 1.0)
     cx, cy = (tx + xs) / W, (ty + ys) / H
     sc, cl = scores[ys, xs], cls_ids[ys, xs]
 
