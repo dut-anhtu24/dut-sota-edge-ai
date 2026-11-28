@@ -66,11 +66,20 @@ def get_det_interpreter():
 
 get_det_interpreter()
 
-# 2. Intent Interpreter
+# 2. Intent Interpreter (supports dual-head: intent + target_cls)
 interp_txt = tf.lite.Interpreter(model_path=str(TXT_TFLITE_PATH))
 interp_txt.allocate_tensors()
 in_txt = interp_txt.get_input_details()[0]
-out_txt = interp_txt.get_output_details()[0]
+txt_outputs = interp_txt.get_output_details()
+out_txt_intent = None
+out_txt_cls = None
+for o in txt_outputs:
+    if o["shape"][-1] == len(INTENT_NAMES):
+        out_txt_intent = o
+    elif o["shape"][-1] == NUM_CLASSES + 1:
+        out_txt_cls = o
+if out_txt_intent is None:
+    out_txt_intent = txt_outputs[0]
 
 # 3. Vocabulary (maps word -> id; 0=PAD, 1=UNK, idx+2 for words in list matching logic.c)
 if VOCAB_PATH.exists():
@@ -112,8 +121,8 @@ def find_target_class(norm_q: str) -> int:
     return -1
 
 
-def generate_answer(intent_id: int, norm_q: str, detections: list) -> str:
-    """Replicates exact logic of make_answer() in main/logic.c."""
+def generate_answer(intent_id: int, norm_q: str, detections: list, pred_cls: int = -1) -> str:
+    """Replicates exact logic of make_answer_ex() in main/logic.c."""
     intent_name = INTENT_NAMES[intent_id]
     if intent_name == "OUT_OF_SCOPE":
         return "Câu hỏi nằm ngoài phạm vi."
@@ -125,7 +134,7 @@ def generate_answer(intent_id: int, norm_q: str, detections: list) -> str:
         vn_list = [VN_NAMES[CLASSES.index(c)] for c in CLASSES if c in seen]
         return f"Có {len(vn_list)} loại đối tượng: " + ", ".join(vn_list) + "."
 
-    target_cls = find_target_class(norm_q)
+    target_cls = pred_cls if (0 <= pred_cls < NUM_CLASSES) else find_target_class(norm_q)
     if target_cls < 0:
         return "Không xác định được đối tượng trong câu hỏi."
 
@@ -200,10 +209,16 @@ def run_inference(rgb_240x320: np.ndarray, question: str, conf_thresh=0.22, nms_
         input_ids = tokenize(norm_q)
         interp_txt.set_tensor(in_txt["index"], input_ids)
         interp_txt.invoke()
-        logits = interp_txt.get_tensor(out_txt["index"])[0]
-        intent_id = int(np.argmax(logits))
+        logits_intent = interp_txt.get_tensor(out_txt_intent["index"])[0]
+        intent_id = int(np.argmax(logits_intent))
         intent_name = INTENT_NAMES[intent_id]
-        answer = generate_answer(intent_id, norm_q, dets)
+        pred_cls = -1
+        if out_txt_cls is not None:
+            logits_cls = interp_txt.get_tensor(out_txt_cls["index"])[0]
+            best_c = int(np.argmax(logits_cls))
+            if best_c < NUM_CLASSES:
+                pred_cls = best_c
+        answer = generate_answer(intent_id, norm_q, dets, pred_cls=pred_cls)
     else:
         intent_name = "–"
         answer = "–"
