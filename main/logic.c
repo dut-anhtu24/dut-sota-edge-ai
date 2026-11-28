@@ -37,6 +37,11 @@ static float box_iou(const det_t *a, const det_t *b)
 int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out, int max)
 {
     const int C = 5 + NUM_CLASSES;
+    int cap = H * W;
+    det_t *buf = (det_t *)malloc((size_t)cap * sizeof(det_t));
+    det_t *cand = buf ? buf : out;
+    int limit = buf ? cap : max;
+
     int n = 0;
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
@@ -46,21 +51,22 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
             float sum = 0;
             for (int k = 0; k < NUM_CLASSES; k++) sum += expf(v[5 + k] - v[5 + best]);
             float score = sig(v[0]) / sum;
-            if (score < conf || n >= max) continue;
+            if (score < conf || n >= limit) continue;
             float cx = (sig(v[1]) + x) / W, cy = (sig(v[2]) + y) / H, w = sig(v[3]), h = sig(v[4]);
-            out[n++] = (det_t){best, score, clamp01(cx - w / 2), clamp01(cy - h / 2),
-                               clamp01(cx + w / 2), clamp01(cy + h / 2)};
+            cand[n++] = (det_t){best, score, clamp01(cx - w / 2), clamp01(cy - h / 2),
+                                clamp01(cx + w / 2), clamp01(cy + h / 2)};
         }
-    qsort(out, n, sizeof(det_t), by_score);
+    qsort(cand, n, sizeof(det_t), by_score);
     int keep = 0;
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < n && keep < max; i++) {
         int ok = 1;
         for (int j = 0; j < keep && ok; j++) {
-            float thresh = (out[j].cls == out[i].cls) ? iou : 0.65f;
-            if (box_iou(&out[j], &out[i]) > thresh) ok = 0;
+            float thresh = (out[j].cls == cand[i].cls) ? iou : 0.65f;
+            if (box_iou(&out[j], &cand[i]) > thresh) ok = 0;
         }
-        if (ok) out[keep++] = out[i];
+        if (ok) out[keep++] = cand[i];
     }
+    free(buf);
     return keep;
 }
 
@@ -105,7 +111,7 @@ static int find_class(const char *norm)
     return -1;
 }
 
-void make_answer(int intent, const char *norm_q, const det_t *d, int n, char *out, size_t sz)
+void make_answer_ex(int intent, int pred_cls, const char *norm_q, const det_t *d, int n, char *out, size_t sz)
 {
     const char *name = INTENT_NAMES[intent];
     if (!strcmp(name, "OUT_OF_SCOPE")) {
@@ -122,7 +128,8 @@ void make_answer(int intent, const char *norm_q, const det_t *d, int n, char *ou
         if (p < sz) snprintf(out + p, sz - p, ".");
         return;
     }
-    int c = find_class(norm_q);
+    /* Uu tien class du doan tu head 2 cua TextCNN; fallback sang find_class neu NONE/khong co */
+    int c = (pred_cls >= 0 && pred_cls < NUM_CLASSES) ? pred_cls : find_class(norm_q);
     if (c < 0) {
         snprintf(out, sz, "Không xác định được đối tượng trong câu hỏi.");
         return;
@@ -140,4 +147,9 @@ void make_answer(int intent, const char *norm_q, const det_t *d, int n, char *ou
         float cx = (d[best].x1 + d[best].x2) / 2;
         snprintf(out, sz, "%s nằm %s.", VN[c], cx < 1.f / 3 ? "bên trái" : cx < 2.f / 3 ? "ở giữa" : "bên phải");
     }
+}
+
+void make_answer(int intent, const char *norm_q, const det_t *d, int n, char *out, size_t sz)
+{
+    make_answer_ex(intent, -1, norm_q, d, n, out, sz);
 }

@@ -42,6 +42,7 @@ int main(void)
     make_answer(2, q1, d, n, a, sizeof a); puts(a); assert(!strcmp(a, "Có 2 loại đối tượng: cốc, sách."));
     make_answer(4, q1, d, n, a, sizeof a); puts(a);
     char q4[] = "hop co khong phu"; make_answer(1, q4, d, 0, a, sizeof a); puts(a);
+    char q5[] = "ben canh chai co may cai coc"; make_answer_ex(0, 1, q5, d, n, a, sizeof a); puts(a); assert(strstr(a, "2"));
     puts("OK");
     return 0;
 }
