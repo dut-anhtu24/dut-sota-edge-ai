@@ -139,11 +139,11 @@ static esp_err_t run_post(httpd_req_t *req)
     int64_t t0 = esp_timer_get_time();
     int n = infer_detect(s_body, d, MAX_DETS);
     int64_t t1 = esp_timer_get_time();
-    int intent = -1;
+    int intent = -1, pred_cls = -1;
     char answer[256] = "";
     if (n >= 0 && strspn(q, " ") < strlen(q)) {
-        intent = infer_intent(q);
-        if (intent >= 0) make_answer(intent, q, d, n, answer, sizeof answer);
+        intent = infer_intent_ex(q, &pred_cls);
+        if (intent >= 0) make_answer_ex(intent, pred_cls, q, d, n, answer, sizeof answer);
     }
     int64_t t2 = esp_timer_get_time();
     if (n < 0) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "detection loi");

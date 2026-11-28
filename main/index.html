@@ -49,7 +49,10 @@
     <input id="file" type="file" accept="image/*">
     <label for="q">Câu hỏi</label>
     <input id="q" type="text" placeholder="VD: Có bao nhiêu cái cốc trong ảnh?">
-    <div class="row"><button id="run" disabled>Run</button></div>
+    <div class="row">
+      <button id="run" disabled>Run</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="autoCam" type="checkbox" checked> Lấy frame Camera khi bấm Run</label>
+    </div>
     <div class="msg" id="status" role="status"></div>
   </section>
 
@@ -61,6 +64,7 @@
     <div class="row">
       <button id="camOn">Stream</button>
       <button id="camOff" class="ghost">Stop</button>
+      <button id="camUse" class="ghost" disabled>Lấy ảnh Camera</button>
       <button id="camShot" class="ghost" disabled>Chụp ảnh</button>
     </div>
     <div class="msg" id="camMsg" role="status"></div>
@@ -125,7 +129,7 @@ function draw(dets) {   // ve len anh ket qua rieng, anh goc giu nguyen
 $('file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const im = new Image();
-  im.onload = () => setImage(im, `Ảnh tải lên ${im.width}×${im.height}`);
+  im.onload = () => { $('autoCam').checked = false; setImage(im, `Ảnh tải lên ${im.width}×${im.height}`); };
   im.src = URL.createObjectURL(f);
 };
 
@@ -134,12 +138,21 @@ const cam = new Image();
 cam.className = 'media'; cam.alt = 'Camera OV7670'; cam.crossOrigin = 'anonymous'; cam.hidden = true;
 $('camBox').prepend(cam);
 const camMsg = (t, err) => { $('camMsg').className = err ? 'msg err' : 'msg'; $('camMsg').textContent = t; };
+const camReady = () => !cam.hidden && cam.complete && cam.naturalWidth > 0;
+function captureCamToOrig() {
+  const c = document.createElement('canvas');
+  c.width = cam.naturalWidth || W; c.height = cam.naturalHeight || H;
+  c.getContext('2d').drawImage(cam, 0, 0, c.width, c.height);
+  setImage(c, `Ảnh từ Camera ${c.width}×${c.height}`);
+}
 cam.onload = () => {
-  $('camHint').hidden = true; $('camShot').disabled = false;
+  $('camHint').hidden = true; $('camShot').disabled = false; $('camUse').disabled = false;
+  if ($('autoCam').checked) $('run').disabled = false;
   camMsg('Camera live · QVGA 320×240');
 };
 cam.onerror = () => {
-  cam.hidden = true; $('camHint').hidden = false; $('camShot').disabled = true;
+  cam.hidden = true; $('camHint').hidden = false; $('camShot').disabled = true; $('camUse').disabled = true;
+  if (!img) $('run').disabled = true;
   camMsg('Không có camera (hoặc camera lỗi).', true);
 };
 $('camOn').onclick = () => {
@@ -147,8 +160,15 @@ $('camOn').onclick = () => {
   cam.src = `http://${location.hostname}:81/stream?${Date.now()}`;
 };
 $('camOff').onclick = () => {
-  cam.removeAttribute('src'); cam.hidden = true; $('camHint').hidden = false; $('camShot').disabled = true;
+  cam.removeAttribute('src'); cam.hidden = true; $('camHint').hidden = false;
+  $('camShot').disabled = true; $('camUse').disabled = true;
+  if (!img) $('run').disabled = true;
   camMsg('Đã dừng.');
+};
+$('camUse').onclick = () => { if (camReady()) { $('autoCam').checked = false; captureCamToOrig(); } };
+$('autoCam').onchange = () => {
+  if ($('autoCam').checked) $('run').disabled = !camReady() && !img;
+  else $('run').disabled = !img;
 };
 $('camShot').onclick = () => {   // chi chup frame dang hien va luu file, khong dua vao model
   const c = document.createElement('canvas');
@@ -165,6 +185,8 @@ $('camShot').onclick = () => {   // chi chup frame dang hien va luu file, khong 
 $('camOn').onclick();
 
 $('run').onclick = async () => {
+  if ($('autoCam').checked && camReady()) captureCamToOrig();
+  if (!img) { $('status').className = 'msg err'; $('status').textContent = 'Chưa có ảnh hoặc camera chưa sẵn sàng.'; return; }
   $('run').disabled = true; $('status').className = 'msg'; $('status').textContent = 'Đang chạy...';
   try {
     // resize kieu stretch ve 320x240 giong cv2.resize trong notebook
@@ -183,7 +205,8 @@ $('run').onclick = async () => {
     draw(j.dets);
     $('intent').textContent = j.intent || '–';
     $('answer').textContent = j.answer || '–';
-    $('time').textContent = `detect ${j.ms_det} ms · intent ${j.ms_intent} ms`;
+    const totalMs = (j.ms_det || 0) + (j.ms_intent || 0);
+    $('time').textContent = `Tổng ${totalMs} ms (detect ${j.ms_det} ms · intent ${j.ms_intent} ms)`;
     $('list').innerHTML = j.dets.length ? '' : '<tr><td colspan="3">Không phát hiện đối tượng</td></tr>';
     j.dets.forEach((d, i) => {
       const tr = $('list').insertRow();

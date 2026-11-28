@@ -11,6 +11,7 @@
 static const char *TAG = "infer";
 
 static tflite::MicroInterpreter *s_det, *s_txt;
+static int s_txt_intent_out = 0, s_txt_cls_out = -1;
 static int8_t s_lut[256];             /* pixel 0..255 -> int8 da quantize */
 
 static tflite::MicroInterpreter *load(const unsigned char *data, int arena_kb, const char *name)
@@ -44,12 +45,20 @@ int infer_init(void)
     for (int v = 0; v < 256; v++)
         s_lut[v] = (int8_t)fminf(127, fmaxf(-128, roundf(v / 255.f / in->params.scale + in->params.zero_point)));
 
-    if (s_txt->output(0)->dims->data[s_txt->output(0)->dims->size - 1] != NUM_INTENTS) {
-        ESP_LOGE(TAG, "textcnn: output can %d intent", NUM_INTENTS);
+    s_txt_intent_out = s_txt_cls_out = -1;
+    for (size_t i = 0; i < s_txt->outputs_size(); i++) {
+        TfLiteTensor *ot = s_txt->output(i);
+        int last_dim = ot->dims->data[ot->dims->size - 1];
+        if (last_dim == NUM_INTENTS && s_txt_intent_out < 0) s_txt_intent_out = (int)i;
+        else if (last_dim == NUM_CLASSES + 1 && s_txt_cls_out < 0) s_txt_cls_out = (int)i;
+    }
+    if (s_txt_intent_out < 0) {
+        ESP_LOGE(TAG, "textcnn: khong tim thay output %d intent", NUM_INTENTS);
         s_det = s_txt = nullptr;
         return -1;
     }
-    ESP_LOGI(TAG, "vocab %d tu", VOCAB_LEN);
+    ESP_LOGI(TAG, "vocab %d tu | textcnn outputs=%d (intent=%d, cls=%d)",
+             VOCAB_LEN, (int)s_txt->outputs_size(), s_txt_intent_out, s_txt_cls_out);
     return 0;
 }
 
@@ -74,8 +83,9 @@ int infer_detect(const uint8_t *rgb, det_t *out, int max)
     return k;
 }
 
-int infer_intent(const char *norm_q)
+int infer_intent_ex(const char *norm_q, int *out_cls)
 {
+    if (out_cls) *out_cls = -1;
     if (!s_txt) return -1;
     int32_t ids[SEQ_LEN];
     tokenize(norm_q, VOCAB_DATA, VOCAB_LEN, ids);
@@ -87,8 +97,20 @@ int infer_intent(const char *norm_q)
         else { ESP_LOGE(TAG, "textcnn: kieu input %d chua ho tro", in->type); return -1; }
     }
     if (s_txt->Invoke() != kTfLiteOk) return -1;
-    TfLiteTensor *o = s_txt->output(0);
+    TfLiteTensor *o = s_txt->output(s_txt_intent_out);
     int best = 0;
     for (int k = 1; k < NUM_INTENTS; k++) if (deq(o, k) > deq(o, best)) best = k;
+
+    if (out_cls && s_txt_cls_out >= 0) {
+        TfLiteTensor *oc = s_txt->output(s_txt_cls_out);
+        int best_c = 0;
+        for (int k = 1; k < NUM_CLASSES + 1; k++) if (deq(oc, k) > deq(oc, best_c)) best_c = k;
+        *out_cls = best_c;
+    }
     return best;
+}
+
+int infer_intent(const char *norm_q)
+{
+    return infer_intent_ex(norm_q, nullptr);
 }
