@@ -12,6 +12,7 @@ extern "C" {
 int infer_init(void);                                  /* 0 = ok */
 int infer_detect(const uint8_t *rgb, det_t *out, int max);   /* rgb 320x240 RGB888, tra ve so box, <0 loi */
 int infer_intent(const char *norm_q);                  /* index INTENT_NAMES, <0 loi */
+int infer_intent_ex(const char *norm_q, int *out_cls); /* tra ve intent, *out_cls = 0..NUM_CLASSES (NONE=NUM_CLASSES, -1 neu khong co head 2) */
 
 #ifdef __cplusplus
 }

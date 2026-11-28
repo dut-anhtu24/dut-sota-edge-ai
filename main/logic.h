@@ -26,6 +26,7 @@ void normalize_text(char *s);
 void tokenize(const char *norm, const char *const *vocab, int nv, int32_t ids[SEQ_LEN]);
 
 void make_answer(int intent, const char *norm_q, const det_t *d, int n, char *out, size_t sz);
+void make_answer_ex(int intent, int pred_cls, const char *norm_q, const det_t *d, int n, char *out, size_t sz);
 
 #ifdef __cplusplus
 }
