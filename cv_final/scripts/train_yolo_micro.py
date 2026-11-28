@@ -348,7 +348,28 @@ class EdgeDetDataset:
             tgt_box[iy, ix] = (cx, cy, bw, bh)
             tgt_cls[iy, ix] = int(c)
             tgt_wt[iy, ix] = float(wt)
-            if max(bw, bh) >= 0.22:
+
+            # Multi-candidate positive assignment (YOLOv5/v8 style neighboring cells for bold recall)
+            fx = cx * GRID_W - ix
+            fy = cy * GRID_H - iy
+            candidates = []
+            if fx > 0.40 and ix + 1 < GRID_W:
+                candidates.append((ix + 1, iy))
+            if fx < 0.60 and ix - 1 >= 0:
+                candidates.append((ix - 1, iy))
+            if fy > 0.40 and iy + 1 < GRID_H:
+                candidates.append((ix, iy + 1))
+            if fy < 0.60 and iy - 1 >= 0:
+                candidates.append((ix, iy - 1))
+
+            for nx, ny in candidates:
+                if not tgt_mask[ny, nx]:
+                    tgt_mask[ny, nx] = True
+                    tgt_box[ny, nx] = (cx, cy, bw, bh)
+                    tgt_cls[ny, nx] = int(c)
+                    tgt_wt[ny, nx] = float(wt) * 0.85
+
+            if max(bw, bh) >= 0.18:
                 large_centers.append((ix, iy))
 
         for ix, iy in large_centers:
@@ -358,7 +379,7 @@ class EdgeDetDataset:
                         continue
                     nx, ny = ix + dx, iy + dy
                     if 0 <= nx < GRID_W and 0 <= ny < GRID_H and not tgt_mask[ny, nx]:
-                        tgt_wt[ny, nx] = min(float(tgt_wt[ny, nx]), 0.12)
+                        tgt_wt[ny, nx] = min(float(tgt_wt[ny, nx]), 0.08)
 
         return np.ascontiguousarray(im), tgt_mask, tgt_box, tgt_cls, tgt_wt, boxes
 
@@ -501,7 +522,7 @@ class YOLOMicroLoss(nn.Module):
             loss_l1 = (nn.functional.smooth_l1_loss(pb, tb, beta=0.05, reduction="none").sum(dim=-1) * pw).sum() / n_pos
             loss_cls = (self.ce(cls_logits[pos_mask], tgt_cls[pos_mask]) * pw).sum() / n_pos
             with torch.no_grad():
-                pos_obj_tgt = iou.clamp(min=0.65, max=1.0)
+                pos_obj_tgt = iou.clamp(min=0.75, max=1.0)
             loss_pos_obj = (nn.functional.binary_cross_entropy_with_logits(
                 obj_logit[pos_mask], pos_obj_tgt, reduction="none") * pw).sum() / n_pos
         else:
@@ -519,7 +540,8 @@ class YOLOMicroLoss(nn.Module):
         loss_neg_obj = neg_focal.sum() / max(n_pos, pred.shape[0] * 4)
         loss_reg = 1e-4 * (nn.functional.relu(p.abs() - 8.0) ** 2).mean()
 
-        total = 3.2 * loss_box + 0.8 * loss_l1 + 1.2 * loss_cls + 1.6 * loss_pos_obj + 2.8 * loss_neg_obj + loss_reg
+        # RECALL-FIRST LOSS WEIGHTING: boost positive objectness (2.8x) vs negative penalty (1.5x)
+        total = 2.4 * loss_box + 0.6 * loss_l1 + 1.5 * loss_cls + 2.8 * loss_pos_obj + 1.5 * loss_neg_obj + loss_reg
         return total, {
             "box": float(loss_box.detach()),
             "cls": float(loss_cls.detach()),
@@ -685,7 +707,7 @@ def eval_pytorch(model, loader, gpu_aug, device, conf_thresh=0.35):
     return evaluate_predictions(all_preds, all_gts, conf_thresh=conf_thresh)
 
 
-def eval_tflite_int8(tflite_bytes: bytes, loader, conf_grid=(0.25, 0.30, 0.35, 0.40, 0.45, 0.50)):
+def eval_tflite_int8(tflite_bytes: bytes, loader, conf_grid=(0.15, 0.18, 0.20, 0.22, 0.25, 0.28, 0.30, 0.35)):
     import tensorflow as tf
     interp = tf.lite.Interpreter(model_content=tflite_bytes)
     interp.allocate_tensors()
@@ -818,29 +840,30 @@ def main():
         else:
             head_params.append(p)
 
-    EPOCHS_S1 = 30
+    EPOCHS_S1 = 60
     optimizer = torch.optim.AdamW([
         {"params": backbone_params, "lr": 8e-4},
         {"params": head_params, "lr": 2.2e-3},
     ], weight_decay=2e-4)
 
     def lr_lambda_s1(ep):
-        if ep < 2:
-            return (ep + 1) / 2.0
-        t = (ep - 2) / max(1, EPOCHS_S1 - 2)
+        if ep < 3:
+            return (ep + 1) / 3.0
+        t = (ep - 3) / max(1, EPOCHS_S1 - 3)
         return 0.04 + 0.96 * 0.5 * (1.0 + math.cos(math.pi * t))
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda_s1)
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda"))
 
     best_s1_score = -1.0
+    patience_s1 = 0
     s1_ckpt = ART_DIR / "stage1_fp32_best.pt"
     t0 = time.time()
 
-    print(f"\n=== STAGE 1: FP32 TRAINING ({EPOCHS_S1} epochs, Cross-Scale + GPU OV7670 Aug) ===", flush=True)
+    print(f"\n=== STAGE 1: FP32 TRAINING ({EPOCHS_S1} epochs, Multi-Candidate + Recall Loss + EarlyStopping) ===", flush=True)
     for ep in range(EPOCHS_S1):
-        ds_train.mosaic_prob = 0.30 if ep < 21 else 0.0
-        ds_train.mild_aug = (ep >= 24)
+        ds_train.mosaic_prob = 0.32 if ep < (EPOCHS_S1 - 15) else 0.0
+        ds_train.mild_aug = (ep >= (EPOCHS_S1 - 10))
 
         model.train()
         loss_acc = defaultdict(float)
@@ -869,30 +892,36 @@ def main():
 
         scheduler.step()
 
-        if (ep + 1) % 3 == 0 or ep >= 21 or ep == 0:
-            m_ov = eval_pytorch(model, dl_btc_ov, gpu_aug, device, conf_thresh=0.35)
-            m_ext = eval_pytorch(model, dl_ext_val, gpu_aug, device, conf_thresh=0.35)
-            score = 0.50 * m_ov["mAP50"] + 0.50 * m_ext["mAP50"]
+        if (ep + 1) % 2 == 0 or ep >= (EPOCHS_S1 - 15) or ep == 0:
+            m_ov = eval_pytorch(model, dl_btc_ov, gpu_aug, device, conf_thresh=0.22)
+            m_ext = eval_pytorch(model, dl_ext_val, gpu_aug, device, conf_thresh=0.22)
+            score = 0.45 * m_ov["F1"] + 0.35 * m_ext["F1"] + 0.20 * m_ov["R"]
             dt = time.time() - t0
             print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} (box={loss_acc['box']/steps:.3f}, "
-                  f"cls={loss_acc['cls']/steps:.3f}, neg={loss_acc['nobj']/steps:.3f}) | "
-                  f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} | "
-                  f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} FP_neg={m_ext['hard_neg_fp_rate']} [{dt:.0f}s]", flush=True)
+                  f"cls={loss_acc['cls']/steps:.3f}, pobj={loss_acc['pobj']/steps:.3f}, nobj={loss_acc['nobj']/steps:.3f}) | "
+                  f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} F1={m_ov['F1']:.3f} | "
+                  f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} F1={m_ext['F1']:.3f} [{dt:.0f}s]", flush=True)
             if score > best_s1_score:
                 best_s1_score = score
-                torch.save({"model": model.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext}, s1_ckpt)
+                patience_s1 = 0
+                torch.save({"model": model.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext, "score": score}, s1_ckpt)
+            else:
+                patience_s1 += 1
+                if ep >= 35 and patience_s1 >= 14:
+                    print(f"[EarlyStopping] Stage 1 F1/Recall score plateaued for {patience_s1} evals. Early stopping at epoch {ep+1}.", flush=True)
+                    break
         else:
             dt = time.time() - t0
             print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} [{dt:.0f}s]", flush=True)
 
     ckpt1 = torch.load(s1_ckpt, map_location="cpu", weights_only=False)
     model.load_state_dict(ckpt1["model"])
-    m_btc_clean_s1 = eval_pytorch(model.to(device), dl_btc_clean, gpu_aug, device, conf_thresh=0.35)
-    print(f"\n[STAGE 1 BEST @ Ep {ckpt1['ep']}] BTC_Clean={m_btc_clean_s1['mAP50']:.4f} "
-          f"| BTC_OV={ckpt1['m_ov']['mAP50']:.4f} | EXT_val={ckpt1['m_ext']['mAP50']:.4f}", flush=True)
+    m_btc_clean_s1 = eval_pytorch(model.to(device), dl_btc_clean, gpu_aug, device, conf_thresh=0.22)
+    print(f"\n[STAGE 1 BEST @ Ep {ckpt1['ep']}] BTC_Clean F1={m_btc_clean_s1['F1']:.4f} (R={m_btc_clean_s1['R']:.3f}, P={m_btc_clean_s1['P']:.3f}) "
+          f"| BTC_OV F1={ckpt1['m_ov']['F1']:.4f} | EXT_val F1={ckpt1['m_ext']['F1']:.4f}", flush=True)
 
     # ---------------- STAGE 2: FUSE CONV+BN & FAKEQUANTIZE QAT ---------------- #
-    EPOCHS_QAT = 12
+    EPOCHS_QAT = 20
     print(f"\n=== STAGE 2: CONV+BN FUSION + FAKEQUANTIZE QAT ({EPOCHS_QAT} epochs) ===", flush=True)
     del optimizer, scheduler, scaler
     model_cpu = model.cpu()
@@ -918,13 +947,14 @@ def main():
     sch_qat = torch.optim.lr_scheduler.CosineAnnealingLR(opt_qat, T_max=EPOCHS_QAT, eta_min=1e-5)
 
     best_qat_score = -1.0
+    patience_qat = 0
     qat_ckpt = ART_DIR / "qat_fused_best.pt"
     from torch.ao.quantization import disable_observer, enable_observer
 
     for ep in range(EPOCHS_QAT):
-        if ep == EPOCHS_QAT - 3:
+        if ep == EPOCHS_QAT - 5:
             fused_qat.apply(disable_observer)
-            print("[QAT] Froze FakeQuantize observers for final 3 settling epochs.", flush=True)
+            print("[QAT] Froze FakeQuantize observers for final 5 settling epochs.", flush=True)
 
         fused_qat.train()
         loss_acc = 0.0
@@ -947,20 +977,25 @@ def main():
 
         sch_qat.step()
         fused_qat.apply(disable_observer)
-        m_ov = eval_pytorch(fused_qat, dl_btc_ov, gpu_aug, device, conf_thresh=0.35)
-        m_ext = eval_pytorch(fused_qat, dl_ext_val, gpu_aug, device, conf_thresh=0.35)
-        if ep < EPOCHS_QAT - 3:
+        m_ov = eval_pytorch(fused_qat, dl_btc_ov, gpu_aug, device, conf_thresh=0.22)
+        m_ext = eval_pytorch(fused_qat, dl_ext_val, gpu_aug, device, conf_thresh=0.22)
+        if ep < EPOCHS_QAT - 5:
             fused_qat.apply(enable_observer)
 
-        score = 0.50 * m_ov["mAP50"] + 0.50 * m_ext["mAP50"]
+        score = 0.45 * m_ov["F1"] + 0.35 * m_ext["F1"] + 0.20 * m_ov["R"]
         dt = time.time() - t0
         print(f"[QAT Ep {ep+1:02d}/{EPOCHS_QAT}] loss={loss_acc/steps:.3f} | "
-              f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} | "
-              f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} FP_neg={m_ext['hard_neg_fp_rate']} [{dt:.0f}s]", flush=True)
-        if score > best_qat_score or ep == EPOCHS_QAT - 1:
-            if score > best_qat_score:
-                best_qat_score = score
-                torch.save({"model": fused_qat.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext}, qat_ckpt)
+              f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} F1={m_ov['F1']:.3f} | "
+              f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} F1={m_ext['F1']:.3f} [{dt:.0f}s]", flush=True)
+        if score > best_qat_score:
+            best_qat_score = score
+            patience_qat = 0
+            torch.save({"model": fused_qat.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext, "score": score}, qat_ckpt)
+        else:
+            patience_qat += 1
+            if ep >= 12 and patience_qat >= 6:
+                print(f"[EarlyStopping] Stage 2 QAT F1/Recall plateaued for {patience_qat} epochs. Early stopping at epoch {ep+1}.", flush=True)
+                break
 
     ckpt2 = torch.load(qat_ckpt, map_location="cpu", weights_only=False)
     fused_qat.load_state_dict(ckpt2["model"])
@@ -996,11 +1031,13 @@ def main():
     print("BTC_OV7670_VAL INT8 Sweep:", json.dumps(sweep_ov, indent=2), flush=True)
     print("EXT_VAL        INT8 Sweep:", json.dumps(sweep_ext, indent=2), flush=True)
 
-    best_th, best_th_score = 0.35, -1.0
-    for th_s in ["0.25", "0.30", "0.35", "0.40", "0.45", "0.50"]:
+    best_th, best_th_score = 0.22, -1.0
+    for th_s in ["0.15", "0.18", "0.20", "0.22", "0.25", "0.28", "0.30", "0.35"]:
+        if th_s not in sweep_ov or th_s not in sweep_ext:
+            continue
         eo, ee = sweep_ov[th_s], sweep_ext[th_s]
-        fp_neg = ee["hard_neg_fp_rate"] or 0.0
-        comb = 0.40 * eo["P"] + 0.30 * eo["F1"] + 0.30 * ee["F1"] - 0.50 * fp_neg
+        # Recall-first scoring: 45% F1 + 35% Recall + 20% Ext Recall
+        comb = 0.45 * eo["F1"] + 0.35 * eo["R"] + 0.20 * ee["R"]
         if comb > best_th_score:
             best_th_score = comb
             best_th = float(th_s)
