@@ -67,7 +67,7 @@ static float deq(const TfLiteTensor *t, int i)
     return t->type == kTfLiteInt8 ? (t->data.int8[i] - t->params.zero_point) * t->params.scale : t->data.f[i];
 }
 
-int infer_detect(const uint8_t *rgb, det_t *out, int max)
+int infer_detect_conf(const uint8_t *rgb, det_t *out, int max, float conf_thresh)
 {
     if (!s_det) return -1;
     TfLiteTensor *in = s_det->input(0);
@@ -78,9 +78,14 @@ int infer_detect(const uint8_t *rgb, det_t *out, int max)
     float *g = (float *)malloc(n * sizeof(float));
     if (!g) return -1;
     for (int i = 0; i < n; i++) g[i] = deq(o, i);
-    int k = decode_grid(g, H, W, CONF_THRESH, NMS_IOU, out, max);
+    int k = decode_grid(g, H, W, conf_thresh, NMS_IOU, out, max);
     free(g);
     return k;
+}
+
+int infer_detect(const uint8_t *rgb, det_t *out, int max)
+{
+    return infer_detect_conf(rgb, out, max, CONF_THRESH);
 }
 
 int infer_intent_ex(const char *norm_q, int *out_cls)

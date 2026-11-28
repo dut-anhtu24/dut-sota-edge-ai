@@ -11,7 +11,7 @@
 
 #define DET_ARENA_KB     2048   /* PSRAM; YOLOMicroESP32 INT8 Est Peak 1288 KB */
 #define TXT_ARENA_KB     128
-#define CONF_THRESH      0.35f  /* optimal for Model 5: filters phantom noise while retaining all real objects */
+#define CONF_THRESH      0.26f  /* default conf threshold; can be dynamically adjusted via web slider */
 #define NMS_IOU          0.35f  /* tighter IoU suppresses duplicate adjacent grid cell detections */
 
 /* Dung cac op 2 model dang dung (doc tu file .tflite). Doi model -> AllocateTensors loi se bao op thieu */

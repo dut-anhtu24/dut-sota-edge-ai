@@ -49,6 +49,13 @@
     <input id="file" type="file" accept="image/*">
     <label for="q">Câu hỏi</label>
     <input id="q" type="text" placeholder="VD: Có bao nhiêu cái cốc trong ảnh?">
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)">
+        <span>Ngưỡng Confidence (CONF_THRESH)</span>
+        <b id="confVal" style="color:var(--acc)">0.26</b>
+      </div>
+      <input id="confSlider" type="range" min="0.10" max="0.70" step="0.01" value="0.26" style="width:100%;margin-top:4px;accent-color:var(--acc)">
+    </div>
     <div class="row">
       <button id="run" disabled>Run</button>
       <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="autoCam" type="checkbox" checked> Lấy frame Camera khi bấm Run</label>
@@ -184,6 +191,10 @@ $('camShot').onclick = () => {   // chi chup frame dang hien va luu file, khong 
 };
 $('camOn').onclick();
 
+$('confSlider').oninput = e => {
+  $('confVal').textContent = parseFloat(e.target.value).toFixed(2);
+};
+
 $('run').onclick = async () => {
   if ($('autoCam').checked && camReady()) captureCamToOrig();
   if (!img) { $('status').className = 'msg err'; $('status').textContent = 'Chưa có ảnh hoặc camera chưa sẵn sàng.'; return; }
@@ -199,7 +210,8 @@ $('run').onclick = async () => {
       .replace(/[^\x20-\x7e]/g, ' ').slice(0, 500);
     const body = new Uint8Array(rgb.length + q.length); body.set(rgb); body.set(new TextEncoder().encode(q), rgb.length);
 
-    const r = await fetch('/run', { method: 'POST', body });
+    const conf = $('confSlider').value || '0.26';
+    const r = await fetch(`/run?conf=${conf}`, { method: 'POST', body });
     if (!r.ok) throw new Error(await r.text());
     const j = await r.json();
     draw(j.dets);

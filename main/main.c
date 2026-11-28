@@ -19,6 +19,7 @@
 #include "nvs_flash.h"
 #include "infer.h"
 #include "cam.h"
+#include "model_config.h"
 
 #define MAX_Q 512
 #define MAX_DETS 64
@@ -135,9 +136,16 @@ static esp_err_t run_post(httpd_req_t *req)
     q[len - IMG_BYTES] = 0;
     normalize_text(q);
 
+    float conf = CONF_THRESH;
+    const char *p_conf = strstr(req->uri, "conf=");
+    if (p_conf) {
+        float val = (float)atof(p_conf + 5);
+        if (val >= 0.05f && val <= 0.95f) conf = val;
+    }
+
     static det_t d[MAX_DETS];
     int64_t t0 = esp_timer_get_time();
-    int n = infer_detect(s_body, d, MAX_DETS);
+    int n = infer_detect_conf(s_body, d, MAX_DETS, conf);
     int64_t t1 = esp_timer_get_time();
     int intent = -1, pred_cls = -1;
     char answer[256] = "";
