@@ -55,8 +55,10 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
     int keep = 0;
     for (int i = 0; i < n; i++) {
         int ok = 1;
-        for (int j = 0; j < keep && ok; j++)
-            if (out[j].cls == out[i].cls && box_iou(&out[j], &out[i]) > iou) ok = 0;
+        for (int j = 0; j < keep && ok; j++) {
+            float thresh = (out[j].cls == out[i].cls) ? iou : 0.65f;
+            if (box_iou(&out[j], &out[i]) > thresh) ok = 0;
+        }
         if (ok) out[keep++] = out[i];
     }
     return keep;

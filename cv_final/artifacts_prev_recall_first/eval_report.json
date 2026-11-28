@@ -1,0 +1,617 @@
+{
+  "stage1_best": {
+    "ep": 24,
+    "btc_clean": {
+      "mAP50": 0.9095,
+      "P": 0.6825,
+      "R": 0.9153,
+      "F1": 0.7819,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9061,
+        "cup": 0.926,
+        "phone": 0.8901,
+        "book": 0.8926,
+        "mouse": 0.9067,
+        "box": 0.9593,
+        "toy_car": 0.8857
+      }
+    },
+    "btc_ov": {
+      "mAP50": 0.8966,
+      "P": 0.6721,
+      "R": 0.9046,
+      "F1": 0.7712,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.8996,
+        "cup": 0.9142,
+        "phone": 0.874,
+        "book": 0.8815,
+        "mouse": 0.8889,
+        "box": 0.9451,
+        "toy_car": 0.8728
+      }
+    },
+    "ext_val": {
+      "mAP50": 0.1871,
+      "P": 0.2019,
+      "R": 0.25,
+      "F1": 0.2234,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0575,
+        "cup": 0.2843,
+        "phone": 0.3937,
+        "book": 0.081,
+        "mouse": 0.1554,
+        "box": 0.0,
+        "toy_car": 0.3377
+      }
+    }
+  },
+  "stage2_qat_best": {
+    "ep": 9,
+    "btc_ov": {
+      "mAP50": 0.9312,
+      "P": 0.6546,
+      "R": 0.9359,
+      "F1": 0.7704,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9343,
+        "cup": 0.9443,
+        "phone": 0.9214,
+        "book": 0.9315,
+        "mouse": 0.9042,
+        "box": 0.9757,
+        "toy_car": 0.907
+      }
+    },
+    "ext_val": {
+      "mAP50": 0.1798,
+      "P": 0.1691,
+      "R": 0.2733,
+      "F1": 0.2089,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0177,
+        "cup": 0.2509,
+        "phone": 0.309,
+        "book": 0.0541,
+        "mouse": 0.189,
+        "box": 0.0833,
+        "toy_car": 0.3543
+      }
+    }
+  },
+  "int8_sweep_btc_clean": {
+    "0.15": {
+      "mAP50": 0.9382,
+      "P": 0.5259,
+      "R": 0.9486,
+      "F1": 0.6766,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.18": {
+      "mAP50": 0.9382,
+      "P": 0.5871,
+      "R": 0.9446,
+      "F1": 0.7241,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.20": {
+      "mAP50": 0.9382,
+      "P": 0.6297,
+      "R": 0.9428,
+      "F1": 0.7551,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.22": {
+      "mAP50": 0.9382,
+      "P": 0.6645,
+      "R": 0.9407,
+      "F1": 0.7788,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.25": {
+      "mAP50": 0.9382,
+      "P": 0.7109,
+      "R": 0.9373,
+      "F1": 0.8086,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.28": {
+      "mAP50": 0.9382,
+      "P": 0.7541,
+      "R": 0.9347,
+      "F1": 0.8347,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.30": {
+      "mAP50": 0.9382,
+      "P": 0.78,
+      "R": 0.9313,
+      "F1": 0.849,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    },
+    "0.35": {
+      "mAP50": 0.9382,
+      "P": 0.8361,
+      "R": 0.9216,
+      "F1": 0.8768,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9379,
+        "cup": 0.9485,
+        "phone": 0.9331,
+        "book": 0.9311,
+        "mouse": 0.9183,
+        "box": 0.9816,
+        "toy_car": 0.9169
+      }
+    }
+  },
+  "int8_sweep_btc_ov": {
+    "0.15": {
+      "mAP50": 0.9293,
+      "P": 0.512,
+      "R": 0.9429,
+      "F1": 0.6636,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.18": {
+      "mAP50": 0.9293,
+      "P": 0.5751,
+      "R": 0.9391,
+      "F1": 0.7134,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.20": {
+      "mAP50": 0.9293,
+      "P": 0.6135,
+      "R": 0.9367,
+      "F1": 0.7414,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.22": {
+      "mAP50": 0.9293,
+      "P": 0.6512,
+      "R": 0.9341,
+      "F1": 0.7674,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.25": {
+      "mAP50": 0.9293,
+      "P": 0.7014,
+      "R": 0.9304,
+      "F1": 0.7998,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.28": {
+      "mAP50": 0.9293,
+      "P": 0.7456,
+      "R": 0.926,
+      "F1": 0.826,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.30": {
+      "mAP50": 0.9293,
+      "P": 0.774,
+      "R": 0.922,
+      "F1": 0.8416,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    },
+    "0.35": {
+      "mAP50": 0.9293,
+      "P": 0.8332,
+      "R": 0.9138,
+      "F1": 0.8716,
+      "hard_neg_fp_rate": null,
+      "per_cls_ap": {
+        "bottle": 0.9352,
+        "cup": 0.9409,
+        "phone": 0.922,
+        "book": 0.925,
+        "mouse": 0.9023,
+        "box": 0.9728,
+        "toy_car": 0.9066
+      }
+    }
+  },
+  "int8_sweep_ext": {
+    "0.15": {
+      "mAP50": 0.1676,
+      "P": 0.1271,
+      "R": 0.314,
+      "F1": 0.1809,
+      "hard_neg_fp_rate": 0.375,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.18": {
+      "mAP50": 0.1676,
+      "P": 0.1473,
+      "R": 0.3023,
+      "F1": 0.1981,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.20": {
+      "mAP50": 0.1676,
+      "P": 0.1639,
+      "R": 0.2907,
+      "F1": 0.2096,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.22": {
+      "mAP50": 0.1676,
+      "P": 0.1859,
+      "R": 0.2907,
+      "F1": 0.2268,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.25": {
+      "mAP50": 0.1676,
+      "P": 0.193,
+      "R": 0.2558,
+      "F1": 0.22,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.28": {
+      "mAP50": 0.1676,
+      "P": 0.2194,
+      "R": 0.25,
+      "F1": 0.2337,
+      "hard_neg_fp_rate": 0.25,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.30": {
+      "mAP50": 0.1676,
+      "P": 0.2291,
+      "R": 0.2384,
+      "F1": 0.2336,
+      "hard_neg_fp_rate": 0.125,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    },
+    "0.35": {
+      "mAP50": 0.1676,
+      "P": 0.2593,
+      "R": 0.2035,
+      "F1": 0.228,
+      "hard_neg_fp_rate": 0.125,
+      "per_cls_ap": {
+        "bottle": 0.0084,
+        "cup": 0.2605,
+        "phone": 0.3323,
+        "book": 0.0374,
+        "mouse": 0.175,
+        "box": 0.0833,
+        "toy_car": 0.2762
+      }
+    }
+  },
+  "recommended_conf_thresh": 0.35,
+  "esp32_sim": {
+    "tflite_bytes": 250504,
+    "params": 142924,
+    "macs_m": 132.288,
+    "arena_kb": 1288.0625,
+    "peak_live_kb": 1200.0,
+    "scratch_kb": 40.0625,
+    "det_ms": 1812.234082051281,
+    "total_ms": 1814.234082051281,
+    "ops": [
+      "CONV_2D",
+      "DEPTHWISE_CONV_2D",
+      "ADD",
+      "MAX_POOL_2D",
+      "CONCATENATION",
+      "RESIZE_NEAREST_NEIGHBOR"
+    ],
+    "unsupported_ops": []
+  },
+  "real_ov7670_assets_preds": {
+    "camera_desk_notebook.jpg": [
+      {
+        "cls": "book",
+        "score": 0.778,
+        "box": [
+          0.178,
+          0.364,
+          0.338,
+          0.452
+        ]
+      },
+      {
+        "cls": "book",
+        "score": 0.691,
+        "box": [
+          0.736,
+          0.142,
+          0.36,
+          0.276
+        ]
+      },
+      {
+        "cls": "toy_car",
+        "score": 0.468,
+        "box": [
+          0.469,
+          0.196,
+          0.206,
+          0.191
+        ]
+      }
+    ],
+    "camera_desk_parts.jpg": [
+      {
+        "cls": "phone",
+        "score": 0.85,
+        "box": [
+          0.375,
+          0.929,
+          0.223,
+          0.117
+        ]
+      },
+      {
+        "cls": "cup",
+        "score": 0.681,
+        "box": [
+          0.727,
+          0.883,
+          0.099,
+          0.117
+        ]
+      },
+      {
+        "cls": "toy_car",
+        "score": 0.48,
+        "box": [
+          0.458,
+          0.362,
+          0.09,
+          0.15
+        ]
+      },
+      {
+        "cls": "toy_car",
+        "score": 0.467,
+        "box": [
+          0.639,
+          0.677,
+          0.177,
+          0.127
+        ]
+      },
+      {
+        "cls": "toy_car",
+        "score": 0.426,
+        "box": [
+          0.476,
+          0.383,
+          0.083,
+          0.107
+        ]
+      },
+      {
+        "cls": "bottle",
+        "score": 0.393,
+        "box": [
+          0.875,
+          0.3,
+          0.206,
+          0.382
+        ]
+      }
+    ],
+    "camera_floor_tiles.jpg": [],
+    "camera_phone.jpg": [
+      {
+        "cls": "phone",
+        "score": 0.63,
+        "box": [
+          0.37,
+          0.271,
+          0.382,
+          0.572
+        ]
+      },
+      {
+        "cls": "mouse",
+        "score": 0.354,
+        "box": [
+          0.643,
+          0.435,
+          0.452,
+          0.704
+        ]
+      }
+    ]
+  }
+}

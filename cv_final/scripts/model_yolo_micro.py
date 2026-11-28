@@ -116,10 +116,12 @@ class YOLOMicroESP32(nn.Module):
     Hybrid Selective-Pretrained MobileNetV2 Backbone + SPPF-Light + FPN(P3+P4) -> [B, 12, 30, 40].
     All DWConv channels are multiples of 16 (16, 48, 96, 192) for ESP32-S3 esp-nn SIMD fast-paths.
     """
-    def __init__(self, num_classes=7):
+    def __init__(self, num_classes=7, head_channels=64, extra_p4=True):
         super().__init__()
         self.num_classes = num_classes
-        # Backbone (selective channels from MV2 features[0..9])
+        self.head_channels = head_channels
+        self.extra_p4 = extra_p4
+        # Backbone (selective channels from MV2 features[0..10])
         self.stem = ConvBNReLU6(3, 16, k=3, s=2, act=True)          # 120x160x16
         self.b1 = InvResBlock(16, 16, 16, s=1)                       # 120x160x16
         self.b2 = InvResBlock(16, 48, 24, s=2)                       # 60x80x24
@@ -130,18 +132,20 @@ class YOLOMicroESP32(nn.Module):
         self.b7 = InvResBlock(32, 192, 64, s=2)                      # 15x20x64
         self.b8 = InvResBlock(64, 192, 64, s=1)                      # 15x20x64
         self.b9 = InvResBlock(64, 192, 64, s=1)                      # 15x20x64 (P4)
+        if extra_p4:
+            self.b10 = InvResBlock(64, 192, 64, s=1)                 # 15x20x64 (P4 deep)
 
         # SPPF-Light at P4 (15x20)
         self.sppf_in = ConvBNReLU6(64, 32, k=1, s=1, act=True)
         self.pool5 = nn.MaxPool2d(kernel_size=5, stride=1, padding=2)
         self.sppf_out = ConvBNReLU6(96, 32, k=1, s=1, act=True)
 
-        # Top-down FPN fusion P4 (upsampled to 30x40) + P3 (30x40x32) -> 64ch -> 48ch
+        # Top-down FPN fusion P4 (upsampled to 30x40) + P3 (30x40x32) -> 64ch -> head_channels
         self.up = nn.Upsample(size=(30, 40), mode="nearest")
-        self.neck_proj = ConvBNReLU6(64, 48, k=1, s=1, act=True)
-        self.neck_dw = ConvBNReLU6(48, 48, k=3, s=1, groups=48, act=True)
-        self.neck_pw = ConvBNReLU6(48, 48, k=1, s=1, act=True)
-        self.head = nn.Conv2d(48, 5 + num_classes, kernel_size=1, stride=1, padding=0, bias=True)
+        self.neck_proj = ConvBNReLU6(64, head_channels, k=1, s=1, act=True)
+        self.neck_dw = ConvBNReLU6(head_channels, head_channels, k=3, s=1, groups=head_channels, act=True)
+        self.neck_pw = ConvBNReLU6(head_channels, head_channels, k=1, s=1, act=True)
+        self.head = nn.Conv2d(head_channels, 5 + num_classes, kernel_size=1, stride=1, padding=0, bias=True)
 
         # Stable YOLO objectness/size bias init
         nn.init.constant_(self.head.bias[0], -2.0)
@@ -157,7 +161,8 @@ class YOLOMicroESP32(nn.Module):
         p3 = self.b6(x)
         x = self.b7(p3)
         x = self.b8(x)
-        p4 = self.b9(x)
+        x = self.b9(x)
+        p4 = self.b10(x) if hasattr(self, "b10") else x
 
         s0 = self.sppf_in(p4)
         s1 = self.pool5(s0)
@@ -235,6 +240,8 @@ class YOLOMicroESP32(nn.Module):
             idx64 = copy_inv(self.b7, feats[7], idx32, 192, 64)
             idx64 = copy_inv(self.b8, feats[8], idx64, 192, 64)
             copy_inv(self.b9, feats[9], idx64, 192, 64)
+            if hasattr(self, "b10"):
+                copy_inv(self.b10, feats[10], idx64, 192, 64)
         print("[OK] Selectively loaded ImageNet MobileNetV2_V2 weights into YOLOMicroESP32 backbone!")
 
 
@@ -285,6 +292,8 @@ class FusedYOLOMicroQAT(nn.Module):
         self.b7 = fuse_inv(src_model.b7)
         self.b8 = fuse_inv(src_model.b8)
         self.b9 = fuse_inv(src_model.b9)
+        if hasattr(src_model, "b10"):
+            self.b10 = fuse_inv(src_model.b10)
 
         self.sppf_in = fuse_cbr(src_model.sppf_in, True)
         self.pool5 = nn.MaxPool2d(kernel_size=5, stride=1, padding=2)
@@ -315,7 +324,8 @@ class FusedYOLOMicroQAT(nn.Module):
         p3 = self.b6(x)
         x = self.b7(p3)
         x = self.b8(x)
-        p4 = self.b9(x)
+        x = self.b9(x)
+        p4 = self.b10(x) if hasattr(self, "b10") else x
 
         s0 = self.sppf_in(p4)
         s1 = self.pool5(s0)
@@ -387,7 +397,10 @@ def export_fused_to_keras_and_tflite(fused_model: FusedYOLOMicroQAT, rep_imgs_nh
     p3 = add_inv(x, fused_model.b6, "b6")
     x = add_inv(p3, fused_model.b7, "b7")
     x = add_inv(x, fused_model.b8, "b8")
-    p4 = add_inv(x, fused_model.b9, "b9")
+    x = add_inv(x, fused_model.b9, "b9")
+    if hasattr(fused_model, "b10"):
+        x = add_inv(x, fused_model.b10, "b10")
+    p4 = x
 
     s0 = add_fused_conv(p4, fused_model.sppf_in, "sppf_in")
     s1 = tf.keras.layers.MaxPool2D(pool_size=5, strides=1, padding="same", name="sppf_p1")(s0)
