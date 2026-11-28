@@ -20,6 +20,7 @@ import math
 import time
 import queue
 import random
+import argparse
 import threading
 from pathlib import Path
 from collections import defaultdict
@@ -905,6 +906,11 @@ def render_real_cam_vis(tflite_bytes: bytes, conf_thresh: float):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Train YOLOMicroESP32 Approach B")
+    parser.add_argument("--skip-stage1", action="store_true", help="Skip Stage 1 and immediately run Stage 2 QAT from existing stage1_fp32_best.pt")
+    parser.add_argument("--resume-s1", action="store_true", help="Resume Stage 1 from existing stage1_fp32_best.pt")
+    args = parser.parse_args()
+
     set_seed(2026)
     torch.backends.cudnn.benchmark = False
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -957,59 +963,68 @@ def main():
     s1_ckpt = ART_DIR / "stage1_fp32_best.pt"
     t0 = time.time()
 
-    print(f"\n=== STAGE 1: FP32 TRAINING ({EPOCHS_S1} epochs, Multi-Candidate + Recall Loss + EarlyStopping) ===", flush=True)
-    for ep in range(EPOCHS_S1):
-        ds_train.mosaic_prob = 0.32 if ep < (EPOCHS_S1 - 15) else 0.0
-        ds_train.mild_aug = (ep >= (EPOCHS_S1 - 10))
+    start_ep = 0
+    if args.resume_s1 and s1_ckpt.exists():
+        ckpt_res = torch.load(s1_ckpt, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt_res["model"])
+        best_s1_score = ckpt_res.get("score", 0.0)
+        start_ep = ckpt_res.get("ep", 0)
+        print(f"Resuming Stage 1 from epoch {start_ep} with best score {best_s1_score:.4f}...", flush=True)
 
-        model.train()
-        loss_acc = defaultdict(float)
-        steps = 0
-        for imgs_u8, masks, boxes, clss, wts, _ in dl_train:
-            imgs = gpu_aug(imgs_u8.to(device, non_blocking=True), augment=True, mild=ds_train.mild_aug)
-            masks = masks.to(device, non_blocking=True)
-            boxes = boxes.to(device, non_blocking=True)
-            clss = clss.to(device, non_blocking=True)
-            wts = wts.to(device, non_blocking=True)
+    if not args.skip_stage1:
+        print(f"\n=== STAGE 1: FP32 TRAINING ({EPOCHS_S1} epochs, Multi-Candidate + Recall Loss + EarlyStopping) ===", flush=True)
+        for ep in range(start_ep, EPOCHS_S1):
+            ds_train.mosaic_prob = 0.32 if ep < (EPOCHS_S1 - 15) else 0.0
+            ds_train.mild_aug = (ep >= (EPOCHS_S1 - 10))
 
-            optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", enabled=(device.type == "cuda")):
-                pred = model(imgs)
-            loss, stats = criterion(pred.float(), masks, boxes, clss, wts)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 8.0)
-            scaler.step(optimizer)
-            scaler.update()
+            model.train()
+            loss_acc = defaultdict(float)
+            steps = 0
+            for imgs_u8, masks, boxes, clss, wts, _ in dl_train:
+                imgs = gpu_aug(imgs_u8.to(device, non_blocking=True), augment=True, mild=ds_train.mild_aug)
+                masks = masks.to(device, non_blocking=True)
+                boxes = boxes.to(device, non_blocking=True)
+                clss = clss.to(device, non_blocking=True)
+                wts = wts.to(device, non_blocking=True)
 
-            for k, v in stats.items():
-                loss_acc[k] += v
-            loss_acc["tot"] += float(loss.detach())
-            steps += 1
+                optimizer.zero_grad(set_to_none=True)
+                with torch.amp.autocast("cuda", enabled=(device.type == "cuda")):
+                    pred = model(imgs)
+                loss, stats = criterion(pred.float(), masks, boxes, clss, wts)
+                scaler.scale(loss).backward()
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 8.0)
+                scaler.step(optimizer)
+                scaler.update()
 
-        scheduler.step()
+                for k, v in stats.items():
+                    loss_acc[k] += v
+                loss_acc["tot"] += float(loss.detach())
+                steps += 1
 
-        if (ep + 1) % 2 == 0 or ep >= (EPOCHS_S1 - 15) or ep == 0:
-            m_ov = eval_pytorch(model, dl_btc_ov, gpu_aug, device, conf_thresh=0.30)
-            m_ext = eval_pytorch(model, dl_ext_val, gpu_aug, device, conf_thresh=0.30)
-            score = 0.45 * m_ov["F1"] + 0.35 * m_ext["F1"] + 0.20 * m_ov["R"]
-            dt = time.time() - t0
-            print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} (box={loss_acc['box']/steps:.3f}, "
-                  f"cls={loss_acc['cls']/steps:.3f}, pobj={loss_acc['pobj']/steps:.3f}, nobj={loss_acc['nobj']/steps:.3f}) | "
-                  f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} F1={m_ov['F1']:.3f} | "
-                  f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} F1={m_ext['F1']:.3f} [{dt:.0f}s]", flush=True)
-            if score > best_s1_score:
-                best_s1_score = score
-                patience_s1 = 0
-                torch.save({"model": model.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext, "score": score}, s1_ckpt)
+            scheduler.step()
+
+            if (ep + 1) % 2 == 0 or ep >= (EPOCHS_S1 - 15) or ep == 0:
+                m_ov = eval_pytorch(model, dl_btc_ov, gpu_aug, device, conf_thresh=0.30)
+                m_ext = eval_pytorch(model, dl_ext_val, gpu_aug, device, conf_thresh=0.30)
+                score = 0.45 * m_ov["F1"] + 0.35 * m_ext["F1"] + 0.20 * m_ov["R"]
+                dt = time.time() - t0
+                print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} (box={loss_acc['box']/steps:.3f}, "
+                      f"cls={loss_acc['cls']/steps:.3f}, pobj={loss_acc['pobj']/steps:.3f}, nobj={loss_acc['nobj']/steps:.3f}) | "
+                      f"BTC_OV mAP50={m_ov['mAP50']:.4f} P={m_ov['P']:.3f} R={m_ov['R']:.3f} F1={m_ov['F1']:.3f} | "
+                      f"EXT_val mAP50={m_ext['mAP50']:.4f} P={m_ext['P']:.3f} R={m_ext['R']:.3f} F1={m_ext['F1']:.3f} [{dt:.0f}s]", flush=True)
+                if score > best_s1_score:
+                    best_s1_score = score
+                    patience_s1 = 0
+                    torch.save({"model": model.state_dict(), "ep": ep + 1, "m_ov": m_ov, "m_ext": m_ext, "score": score}, s1_ckpt)
+                else:
+                    patience_s1 += 1
+                    if ep >= 35 and patience_s1 >= 20:
+                        print(f"[EarlyStopping] Stage 1 F1/Recall score plateaued for {patience_s1} evals. Early stopping at epoch {ep+1}.", flush=True)
+                        break
             else:
-                patience_s1 += 1
-                if ep >= 35 and patience_s1 >= 20:
-                    print(f"[EarlyStopping] Stage 1 F1/Recall score plateaued for {patience_s1} evals. Early stopping at epoch {ep+1}.", flush=True)
-                    break
-        else:
-            dt = time.time() - t0
-            print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} [{dt:.0f}s]", flush=True)
+                dt = time.time() - t0
+                print(f"[S1 Ep {ep+1:02d}/{EPOCHS_S1}] loss={loss_acc['tot']/steps:.3f} [{dt:.0f}s]", flush=True)
 
     ckpt1 = torch.load(s1_ckpt, map_location="cpu", weights_only=False)
     model.load_state_dict(ckpt1["model"])

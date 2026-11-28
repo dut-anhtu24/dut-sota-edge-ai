@@ -11,7 +11,7 @@
 
 #define DET_ARENA_KB     2048   /* PSRAM; YOLOMicroESP32 INT8 Est Peak 1288 KB */
 #define TXT_ARENA_KB     128
-#define CONF_THRESH      0.30f  /* balanced Precision & Recall threshold for contest stream */
+#define CONF_THRESH      0.22f  /* optimized for Model 5 on real OV7670 camera (F1=41.9%, Rec=79.7%, Prec=28.4%) */
 #define NMS_IOU          0.5f
 
 /* Dung cac op 2 model dang dung (doc tu file .tflite). Doi model -> AllocateTensors loi se bao op thieu */

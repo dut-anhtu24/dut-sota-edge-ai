@@ -244,6 +244,10 @@ class YOLOMicroESP32(nn.Module):
                 copy_inv(self.b10, feats[10], idx64, 192, 64)
         print("[OK] Selectively loaded ImageNet MobileNetV2_V2 weights into YOLOMicroESP32 backbone!")
 
+    def load_mobilenet_v2_pretrained(self):
+        """Alias for load_selective_imagenet_mv2."""
+        return self.load_selective_imagenet_mv2()
+
 
 class FusedYOLOMicroQAT(nn.Module):
     """Fused Conv+BN model with TFLite-aligned FakeQuantize modules for QAT & direct Keras export."""
