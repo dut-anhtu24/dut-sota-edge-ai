@@ -551,25 +551,23 @@ class YOLOMicroLoss(nn.Module):
 
 
 # -------------------- DECODING & METRICS -------------------- #
-def decode_grid_numpy(out_hwc: np.ndarray, conf_thresh=0.30, nms_iou=0.50, max_dets=32):
+def decode_grid_numpy(out_hwc: np.ndarray, conf_thresh=0.35, nms_iou=0.35, max_dets=32):
     H, W, C = out_hwc.shape
     obj = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[..., 0], -30.0, 30.0)))
     c_logits = out_hwc[..., 5:]
-    c_max = c_logits.max(axis=-1, keepdims=True)
-    e = np.exp(np.clip(c_logits - c_max, -30.0, 0.0))
-    probs = e / e.sum(axis=-1, keepdims=True)
-    cls_ids = probs.argmax(axis=-1)
-    scores = obj * probs.max(axis=-1)
+    c_probs = 1.0 / (1.0 + np.exp(-np.clip(c_logits, -30.0, 30.0)))
+    cls_ids = c_probs.argmax(axis=-1)
+    scores = obj * c_probs.max(axis=-1)
 
     ys, xs = np.where(scores >= conf_thresh)
     if len(ys) == 0:
         return []
 
-    tx = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 1], -30.0, 30.0)))
-    ty = 1.0 / (1.0 + np.exp(-np.clip(out_hwc[ys, xs, 2], -30.0, 30.0)))
+    raw_tx = out_hwc[ys, xs, 1]
+    raw_ty = out_hwc[ys, xs, 2]
     bw = np.clip(out_hwc[ys, xs, 3], 0.02, 1.0)
     bh = np.clip(out_hwc[ys, xs, 4], 0.02, 1.0)
-    cx, cy = (tx + xs) / W, (ty + ys) / H
+    cx, cy = (xs + raw_tx) / W, (ys + raw_ty) / H
     sc, cl = scores[ys, xs], cls_ids[ys, xs]
 
     dets = []

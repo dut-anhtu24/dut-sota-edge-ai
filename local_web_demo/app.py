@@ -166,7 +166,7 @@ def _box_iou_xyxy(a, b):
     return inter / ua
 
 
-def run_inference(rgb_240x320: np.ndarray, question: str, conf_thresh=0.22, nms_iou=0.50, cross_cls_iou=0.65):
+def run_inference(rgb_240x320: np.ndarray, question: str, conf_thresh=0.35, nms_iou=0.35, cross_cls_iou=0.40):
     # 1. Detection
     t0 = time.perf_counter()
     i_det, in_d, out_d, in_s, in_z, out_s, out_z = get_det_interpreter()
@@ -273,8 +273,8 @@ class LocalDemoHandler(BaseHTTPRequestHandler):
                 length = int(self.headers.get("Content-Length", 0))
                 body = self.rfile.read(length)
 
-                # Parse conf_thresh if passed in query param, e.g. /run?conf=0.30
-                conf_th = 0.22
+                # Parse conf_thresh if passed in query param, e.g. /run?conf=0.35
+                conf_th = 0.35
                 if "conf=" in self.path:
                     try:
                         conf_th = float(re.search(r"conf=([0-9\.]+)", self.path).group(1))

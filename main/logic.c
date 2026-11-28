@@ -48,11 +48,9 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
             const float *v = g + (y * W + x) * C;
             int best = 0;
             for (int k = 1; k < NUM_CLASSES; k++) if (v[5 + k] > v[5 + best]) best = k;
-            float sum = 0;
-            for (int k = 0; k < NUM_CLASSES; k++) sum += expf(v[5 + k] - v[5 + best]);
-            float score = sig(v[0]) / sum;
+            float score = sig(v[0]) * sig(v[5 + best]);
             if (score < conf || n >= limit) continue;
-            float cx = (sig(v[1]) + x) / W, cy = (sig(v[2]) + y) / H;
+            float cx = (x + v[1]) / W, cy = (y + v[2]) / H;
             float w = fmaxf(0.02f, fminf(1.0f, v[3]));
             float h = fmaxf(0.02f, fminf(1.0f, v[4]));
             cand[n++] = (det_t){best, score, clamp01(cx - w / 2), clamp01(cy - h / 2),
@@ -63,7 +61,7 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
     for (int i = 0; i < n && keep < max; i++) {
         int ok = 1;
         for (int j = 0; j < keep && ok; j++) {
-            float thresh = (out[j].cls == cand[i].cls) ? iou : 0.65f;
+            float thresh = (out[j].cls == cand[i].cls) ? iou : 0.40f;
             if (box_iou(&out[j], &cand[i]) > thresh) ok = 0;
         }
         if (ok) out[keep++] = cand[i];

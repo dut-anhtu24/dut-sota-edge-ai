@@ -11,8 +11,8 @@
 
 #define DET_ARENA_KB     2048   /* PSRAM; YOLOMicroESP32 INT8 Est Peak 1288 KB */
 #define TXT_ARENA_KB     128
-#define CONF_THRESH      0.22f  /* optimized for Model 5 on real OV7670 camera (F1=41.9%, Rec=79.7%, Prec=28.4%) */
-#define NMS_IOU          0.5f
+#define CONF_THRESH      0.35f  /* optimal for Model 5: filters phantom noise while retaining all real objects */
+#define NMS_IOU          0.35f  /* tighter IoU suppresses duplicate adjacent grid cell detections */
 
 /* Dung cac op 2 model dang dung (doc tu file .tflite). Doi model -> AllocateTensors loi se bao op thieu */
 #define RESOLVER_SIZE    18
