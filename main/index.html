@@ -163,12 +163,15 @@
 
     <!-- NGUONG SCORE THEO LOP -->
     <details open>
-      <summary>▼ Ngưỡng score theo lớp</summary>
+      <summary>▼ Ngưỡng score theo lớp (Profile 1: High Recall)</summary>
+      <div style="margin: 6px 0 8px 0;">
+        <button class="btn btn-outline" id="btnResetThresh" style="font-size:11px; padding:3px 8px; width:100%;">Mặc định Profile 1 (Khuyên dùng)</button>
+      </div>
       <div class="slider-grp" id="classThSliders">
         <!-- Rendered by JS: bottle, cup, phone, book, mouse, box, toy_car -->
       </div>
       <div class="sub-note">
-        Box lớp c được giữ khi score &gt; ngưỡng của lớp c. Mặc định chọn trên ảnh OV7670 valid đã gán nhãn (tune_class_thresh.py), nhúng trong firmware; chỉnh ở đây chỉ có tác dụng tới khi khởi động lại.
+        Box lớp c được giữ khi score &gt; ngưỡng của lớp c. Mặc định tối ưu trên 1,200 ảnh BTC (Profile 1: High Recall).
       </div>
     </details>
 
@@ -183,7 +186,7 @@
 const W = 320, H = 240;
 const COLORS = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6'];
 const NAMES = ['bottle','cup','phone','book','mouse','box','toy_car'];
-const DEF_THRESH = [0.225, 0.350, 0.425, 0.275, 0.350, 0.350, 0.125];
+const DEF_THRESH = [0.250, 0.275, 0.375, 0.275, 0.300, 0.250, 0.225];
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -208,6 +211,16 @@ NAMES.forEach((name, i) => {
     localStorage.setItem(`th_${name}`, v);
   };
 });
+
+// Reset Profile 1 Button
+$('btnResetThresh').onclick = () => {
+  NAMES.forEach((name, i) => {
+    localStorage.removeItem(`th_${name}`);
+    const v = DEF_THRESH[i].toFixed(3);
+    $(`slTh_${i}`).value = v;
+    $(`valTh_${i}`).textContent = v;
+  });
+};
 
 // Preprocessing Sliders Listeners
 ['Bright','Contrast','Gamma','Sat'].forEach(k => {
