@@ -1,24 +1,47 @@
-param(
+﻿param(
     [string]$Port = ""
 )
 
-Set-Location "D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline\build"
-$py = "C:\Espressif\tools\python\v5.3.6\venv\Scripts\python.exe"
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Push-Location "$scriptDir\build"
 
-if (-not $Port) {
-    # Auto-detect COM port (check COM4 native USB or COM3 CH343)
-    $ports = Get-PnpDevice -Class Ports | Where-Object { $_.Status -eq "OK" }
-    foreach ($p in $ports) {
-        if ($p.FriendlyName -match '\((COM\d+)\)') {
-            $Port = $Matches[1]
-            break
+try {
+    $py = "C:\Espressif\tools\python\v5.3.6\venv\Scripts\python.exe"
+    if (-not (Test-Path $py)) {
+        $py = "python"
+    }
+
+    if (-not $Port) {
+        # Tự động quét cổng COM đang cắm vào máy (COM3 CH343 hoặc COM4 USB-JTAG)
+        $ports = Get-PnpDevice -Class Ports -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "OK" }
+        foreach ($p in $ports) {
+            if ($p.FriendlyName -match '\((COM\d+)\)') {
+                $Port = $Matches[1]
+                break
+            }
         }
     }
-}
 
-if (-not $Port) {
-    $Port = "COM4"
-}
+    if (-not $Port) {
+        $Port = "COM4"
+    }
 
-Write-Host "Flashing newly compiled firmware to ESP32-S3 on $Port..."
-& $py -m esptool --chip esp32s3 -p $Port -b 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 4MB --flash_freq 80m 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 esp32s3_infer.bin
+    Write-Host "==========================================================" -ForegroundColor Cyan
+    Write-Host " [DUT SOTA EDGE AI] NẠP FIRMWARE VÀO KIT THI ĐẤU CỦA BTC  " -ForegroundColor Yellow
+    Write-Host " Cổng COM nhận diện: $Port" -ForegroundColor Green
+    Write-Host "==========================================================" -ForegroundColor Cyan
+
+    & $py -m esptool --chip esp32s3 -p $Port -b 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size detect --flash_freq 80m 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 esp32s3_infer.bin
+
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ""
+        Write-Host ">>> [THÀNH CÔNG] ĐÃ NẠP XONG FIRMWARE VÀO KIT CỦA BTC! <<<" -ForegroundColor Green
+        Write-Host ">>> ESP32-S3 đang khởi động lại. Bấm nút RST nếu cần.   <<<" -ForegroundColor Green
+    } else {
+        Write-Host ""
+        Write-Host ">>> [LỖI] Nạp firmware thất bại. Kiểm tra lại dây cáp hoặc cổng COM. <<<" -ForegroundColor Red
+    }
+}
+finally {
+    Pop-Location
+}
