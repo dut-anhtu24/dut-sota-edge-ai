@@ -1,5 +1,6 @@
-param(
-    [string]$Port = ""
+﻿param(
+    [string]$Port = "",
+    [switch]$Erase = $false
 )
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -30,6 +31,16 @@ try {
     Write-Host " [DUT SOTA EDGE AI] NẠP FIRMWARE VÀO KIT THI ĐẤU CỦA BTC  " -ForegroundColor Yellow
     Write-Host " Cổng COM nhận diện: $Port" -ForegroundColor Green
     Write-Host "==========================================================" -ForegroundColor Cyan
+
+    if ($Erase) {
+        Write-Host ">>> ĐANG XÓA TOÀN BỘ DỮ LIỆU CŨ TRONG FLASH (ERASE FLASH)... <<<" -ForegroundColor Magenta
+        & $py -m esptool --chip esp32s3 -p $Port erase_flash
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ">>> [LỖI] Xóa flash thất bại. Kiểm tra cổng kết nối. <<<" -ForegroundColor Red
+            return
+        }
+        Write-Host ">>> [OK] Đã xóa sạch toàn bộ dữ liệu cũ! Tiếp tục nạp firmware... <<<" -ForegroundColor Green
+    }
 
     & $py -m esptool --chip esp32s3 -p $Port -b 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size detect --flash_freq 80m 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 esp32s3_infer.bin
 
