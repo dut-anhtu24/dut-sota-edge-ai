@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Port = ""
 )
 
@@ -8,7 +8,6 @@ if (-not (Test-Path $py)) {
 }
 
 if (-not $Port) {
-    # Tự động quét cổng COM đang cắm vào máy
     $ports = Get-PnpDevice -Class Ports -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "OK" }
     foreach ($p in $ports) {
         if ($p.FriendlyName -match '\((COM\d+)\)') {
@@ -23,17 +22,19 @@ if (-not $Port) {
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [DUT SOTA EDGE AI] XÓA SẠCH DỮ LIỆU KIT THI ĐẤU (ERASE) " -ForegroundColor Yellow
-Write-Host " Cổng COM nhận diện: $Port" -ForegroundColor Green
+Write-Host " [DUT SOTA EDGE AI] XOA SACH DU LIEU KIT THI DAU (ERASE)   " -ForegroundColor Yellow
+Write-Host " Cong COM nhan dien: $Port" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 & $py -m esptool --chip esp32s3 -p $Port erase_flash
 
 if ($LASTEXITCODE -eq 0) {
     Write-Host ""
-    Write-Host ">>> [THÀNH CÔNG] ĐÃ XÓA SẠCH 100% FLASH CỦA KIT THI ĐẤU! <<<" -ForegroundColor Green
-    Write-Host ">>> Kit đã trở về trạng thái xuất xưởng như mới.        <<<" -ForegroundColor Green
+    Write-Host "==========================================================" -ForegroundColor Green
+    Write-Host " [THANH CONG] DA XOA SACH 100% FLASH CUA KIT THI DAU!     " -ForegroundColor Green
+    Write-Host " Kit da tro ve trang thai xuat xuong nhu moi.             " -ForegroundColor Green
+    Write-Host "==========================================================" -ForegroundColor Green
 } else {
     Write-Host ""
-    Write-Host ">>> [LỖI] Xóa flash thất bại. Kiểm tra lại cổng COM.    <<<" -ForegroundColor Red
+    Write-Host "[LOI] Xoa flash that bai. Kiem tra lai cong COM." -ForegroundColor Red
 }

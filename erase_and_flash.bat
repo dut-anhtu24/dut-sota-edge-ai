@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ==========================================================
-echo  [DUT SOTA EDGE AI] XÓA SẠCH FLASH VÀ NẠP FIRMWARE KIT BTC
+echo  DUT SOTA EDGE AI - XOA FLASH VA NAP FIRMWARE KIT BTC
 echo ==========================================================
 echo.
 
