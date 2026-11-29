@@ -14,7 +14,7 @@ config WIFI_MAX_RETRY
 
 config AP_SSID
     string "SSID cua AP du phong"
-    default "ESP32S3-INFER"
+    default "esp32-dutsota"
 
 config AP_PASSWORD
     string "Mat khau AP du phong (>= 8 ky tu, trong = mo)"

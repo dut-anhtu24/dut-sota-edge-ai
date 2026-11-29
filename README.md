@@ -112,7 +112,7 @@ edge-ai-challenge-2026-baseline/
    *(Hoặc chạy script PowerShell: `.\flash_esp.ps1`)*
 
 3. **Sử dụng**:
-   - ESP32-S3 sẽ tự động phát mạng Wi-Fi: **`ESP32S3-INFER`** (Mật khẩu: **`12345678`**).
+   - ESP32-S3 sẽ tự động phát mạng Wi-Fi: **`esp32-dutsota`** (Mật khẩu: **`12345678`**).
    - Kết nối máy tính/điện thoại vào Wi-Fi trên, mở trình duyệt truy cập: **`http://192.168.4.1/`**.
    - Bấm **Stream** để xem video trực tiếp từ camera OV7670, nhập câu hỏi và bấm **Run**.
 

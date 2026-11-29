@@ -8,13 +8,21 @@ $idf_tools = @(
 )
 $env:PATH = ($idf_tools -join ";") + ";" + $env:PATH
 $env:IDF_PATH = "C:\esp\v5.3.6\esp-idf"
+$env:IDF_TOOLS_PATH = "C:\Espressif\tools"
+$env:IDF_PYTHON_ENV_PATH = "C:\Espressif\tools\python\v5.3.6\venv"
 
-Set-Location "D:\CODE\EDGE AI CHALLENGE\edge-ai-challenge-2026-baseline\build"
-Write-Host "Starting firmware compilation with Ninja..."
-& ninja
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "[SUCCESS] Firmware build completed!"
-    Get-Item "edge-ai-challenge.bin" -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
-} else {
-    Write-Host "[ERROR] Build failed with exit code $LASTEXITCODE"
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Push-Location $scriptDir
+try {
+    Write-Host "Building firmware with idf.py..."
+    & python "$env:IDF_PATH\tools\idf.py" build
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "[SUCCESS] Firmware build completed!"
+        Get-Item (Join-Path $scriptDir "build\esp32s3_infer.bin") -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
+    } else {
+        Write-Host "[ERROR] Build failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
+} finally {
+    Pop-Location
 }
