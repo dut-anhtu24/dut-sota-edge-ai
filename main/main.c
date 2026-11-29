@@ -136,16 +136,30 @@ static esp_err_t run_post(httpd_req_t *req)
     q[len - IMG_BYTES] = 0;
     normalize_text(q);
 
-    float conf = CONF_THRESH;
-    const char *p_conf = strstr(req->uri, "conf=");
-    if (p_conf) {
-        float val = (float)atof(p_conf + 5);
-        if (val >= 0.05f && val <= 0.95f) conf = val;
+    float class_th[NUM_CLASSES];
+    for (int i = 0; i < NUM_CLASSES; i++) class_th[i] = CLASS_THRESH[i];
+
+    const char *p_th = strstr(req->uri, "th=");
+    if (p_th) {
+        float t[7];
+        if (sscanf(p_th + 3, "%f,%f,%f,%f,%f,%f,%f", &t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6]) == 7) {
+            for (int i = 0; i < 7; i++) {
+                if (t[i] >= 0.02f && t[i] <= 0.98f) class_th[i] = t[i];
+            }
+        }
+    } else {
+        const char *p_conf = strstr(req->uri, "conf=");
+        if (p_conf) {
+            float val = (float)atof(p_conf + 5);
+            if (val >= 0.05f && val <= 0.95f) {
+                for (int i = 0; i < NUM_CLASSES; i++) class_th[i] = val;
+            }
+        }
     }
 
     static det_t d[MAX_DETS];
     int64_t t0 = esp_timer_get_time();
-    int n = infer_detect_conf(s_body, d, MAX_DETS, conf);
+    int n = infer_detect_thresh(s_body, d, MAX_DETS, class_th);
     int64_t t1 = esp_timer_get_time();
     int intent = -1, pred_cls = -1;
     char answer[256] = "";
@@ -157,8 +171,8 @@ static esp_err_t run_post(httpd_req_t *req)
     if (n < 0) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "detection loi");
 
     static char js[MAX_DETS * 80 + 512];
-    size_t p = snprintf(js, sizeof js, "{\"ms_det\":%d,\"ms_intent\":%d,\"dets\":[",
-                        (int)((t1 - t0) / 1000), (int)((t2 - t1) / 1000));
+    size_t p = snprintf(js, sizeof js, "{\"ms_det\":%d,\"ms_intent\":%d,\"norm_q\":\"%s\",\"dets\":[",
+                        (int)((t1 - t0) / 1000), (int)((t2 - t1) / 1000), q);
     for (int i = 0; i < n; i++)
         p += snprintf(js + p, sizeof js - p, "%s{\"c\":\"%s\",\"s\":%.3f,\"b\":[%.4f,%.4f,%.4f,%.4f]}",
                       i ? "," : "", CLASS_NAMES[d[i].cls], d[i].score, d[i].x1, d[i].y1, d[i].x2, d[i].y2);

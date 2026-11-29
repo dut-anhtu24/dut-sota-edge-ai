@@ -18,6 +18,7 @@ typedef struct { int cls; float score, x1, y1, x2, y2; } det_t;   /* toa do chua
 
 /* g: output da dequantize, layout NHWC [H][W][5+NUM_CLASSES] = obj, tx, ty, w, h, cls logits */
 int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out, int max);
+int decode_grid_thresh(const float *g, int H, int W, const float *class_th, float iou, det_t *out, int max);
 
 /* lowercase, ky tu khong phai [a-z0-9_] -> ' ' (giong re.findall(r"\w+") tren chuoi khong dau) */
 void normalize_text(char *s);

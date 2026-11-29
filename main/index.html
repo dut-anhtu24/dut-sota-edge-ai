@@ -3,135 +3,371 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ESP32-S3 Infer</title>
+<title>ESP32-S3 · Detection + Intent</title>
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --fg:#1d2330; --mute:#667085; --line:#d9dde3; --acc:#1f6feb; --media:#e9ecf0; }
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --fg: #1e293b;
+    --mute: #64748b;
+    --line: #e2e8f0;
+    --acc: #2563eb;
+    --acc-hover: #1d4ed8;
+    --media: #f1f5f9;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width:1440px; margin:0 auto; padding:16px; display:grid; gap:16px; grid-template-columns:1fr; }
-  @media (min-width: 1000px) { main { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  h1 { font-size:18px; margin:0 0 4px; grid-column:1/-1; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; display:flex; flex-direction:column; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:0 0 10px; }
-  /* 3 khung anh cung ti le 4:3 -> 3 cot thang hang */
-  .media { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--media); border-radius:6px; }
-  .media-box { position:relative; }
-  #camBox { aspect-ratio:4/3; background:var(--media); border-radius:6px; }   /* giu cho 4:3 ca khi chua co hinh */
-  #camBox > .media { position:absolute; inset:0; height:100%; }
-  .media-box > .hint { position:absolute; inset:0; display:grid; place-items:center; color:var(--mute); font-size:13px; pointer-events:none; }
+  body { margin:0; font:14px/1.5 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding: 12px 20px; font-weight:700; font-size:16px; border-bottom:1px solid var(--line); background:#fff; }
+  main { max-width: 1480px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 1024px) { main { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; display:flex; flex-direction:column; box-shadow:0 1px 3px rgba(0,0,0,0.03); }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); margin:0 0 12px; font-weight:700; }
+  .media-box { position:relative; width:100%; aspect-ratio:4/3; background:var(--media); border-radius:8px; overflow:hidden; border:1px solid var(--line); }
+  .media { display:block; width:100%; height:100%; object-fit:contain; }
+  .hint { position:absolute; inset:0; display:grid; place-items:center; color:var(--mute); font-size:13px; text-align:center; padding:12px; pointer-events:none; }
   label { display:block; font-size:13px; color:var(--mute); margin:12px 0 4px; }
-  input[type=text] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  button { padding:9px 18px; border:0; border-radius:6px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  input[type=text] { width:100%; padding:9px 12px; border:1px solid var(--line); border-radius:6px; font:inherit; outline:none; transition:border .15s; }
+  input[type=text]:focus { border-color:var(--acc); }
+  .btn-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  button { padding:8px 16px; border:0; border-radius:6px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; transition:background .15s; }
+  button:hover:not(:disabled) { background:var(--acc-hover); }
   button.ghost { background:transparent; color:var(--acc); border:1px solid var(--line); }
+  button.ghost:hover:not(:disabled) { background:#f1f5f9; }
   button:disabled { opacity:.5; cursor:default; }
-  .msg { font-size:13px; color:var(--mute); margin-top:8px; min-height:1.4em; }
-  .err { color:#c62828 !important; }
-  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:12px 0; }
-  .kv b { font-weight:600; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  td, th { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
-  th { color:var(--mute); font-weight:500; }
-  [hidden] { display:none !important; }
+  .msg { font-size:12px; color:var(--mute); margin-top:8px; min-height:1.4em; }
+  .err { color:#dc2626 !important; }
+  .info-list { display:flex; flex-direction:column; gap:6px; font-size:13px; margin:12px 0; }
+  .info-item { display:flex; justify-content:space-between; border-bottom:1px solid #f1f5f9; padding-bottom:4px; }
+  .info-item span:first-child { color:var(--mute); }
+  .info-item span:last-child, .info-item b { font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+  td, th { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:600; font-size:12px; }
+  details { margin-top:14px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fafafa; }
+  details[open] { background:#fff; }
+  summary { font-size:13px; font-weight:700; color:var(--acc); cursor:pointer; user-select:none; }
+  .slider-grp { display:grid; gap:10px; margin-top:12px; }
+  .slider-item { display:flex; flex-direction:column; gap:2px; }
+  .slider-header { display:flex; justify-content:space-between; font-size:12px; color:var(--fg); font-weight:500; }
+  .slider-header b { color:var(--acc); }
+  input[type=range] { width:100%; height:4px; border-radius:2px; accent-color:var(--acc); cursor:pointer; margin:4px 0; }
+  .sub-note { font-size:11px; color:var(--mute); margin-top:8px; line-height:1.4; }
+  .btn-sm { padding:5px 10px; font-size:12px; border-radius:4px; }
 </style>
 </head>
 <body>
+<header>ESP32-S3 · Detection + Intent</header>
 <main>
-  <h1>ESP32-S3 · Detection + Intent</h1>
-
+  <!-- COT 1: ANH GOC -->
   <section>
     <h2>Ảnh gốc</h2>
     <div class="media-box">
-      <canvas id="orig" class="media" role="img" aria-label="Ảnh gốc"></canvas>
-      <div class="hint" id="origHint">Chưa có ảnh</div>
+      <canvas id="orig" class="media"></canvas>
+      <div class="hint" id="origHint">Chưa có ảnh: bấm "Chụp ảnh" ở khung Camera</div>
     </div>
-    <label for="file">Tải ảnh lên</label>
+    <label for="file">Tải ảnh lên từ máy tính (nếu không dùng camera)</label>
     <input id="file" type="file" accept="image/*">
-    <label for="q">Câu hỏi</label>
+    <label for="q">Câu hỏi (không bắt buộc, để trống – chỉ detect)</label>
     <input id="q" type="text" placeholder="VD: Có bao nhiêu cái cốc trong ảnh?">
-    <div style="margin-top:10px">
-      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)">
-        <span>Ngưỡng Confidence (CONF_THRESH)</span>
-        <b id="confVal" style="color:var(--acc)">0.26</b>
-      </div>
-      <input id="confSlider" type="range" min="0.10" max="0.70" step="0.01" value="0.26" style="width:100%;margin-top:4px;accent-color:var(--acc)">
-    </div>
-    <div class="row">
-      <button id="run" disabled>Run</button>
+    <div class="btn-row">
+      <button id="run" style="min-width:90px;" disabled>Run</button>
       <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="autoCam" type="checkbox" checked> Lấy frame Camera khi bấm Run</label>
     </div>
-    <div class="msg" id="status" role="status"></div>
+    <div class="msg" id="status"></div>
   </section>
 
+  <!-- COT 2: CAMERA & PREPROCESSING -->
   <section>
     <h2>Camera</h2>
     <div class="media-box" id="camBox">
+      <img id="cam" class="media" alt="Camera OV7670" crossorigin="anonymous" hidden>
       <div class="hint" id="camHint">Chưa có hình</div>
     </div>
-    <div class="row">
+    <div class="btn-row">
       <button id="camOn">Stream</button>
       <button id="camOff" class="ghost">Stop</button>
-      <button id="camUse" class="ghost" disabled>Lấy ảnh Camera</button>
-      <button id="camShot" class="ghost" disabled>Chụp ảnh</button>
+      <button id="camShot">Chụp ảnh</button>
+      <button id="camSave" class="ghost" disabled>Lưu ảnh</button>
     </div>
-    <div class="msg" id="camMsg" role="status"></div>
+    <div class="msg" id="camMsg">Camera live · QVGA 320×240</div>
+
+    <!-- TIEN XU LY ANH -->
+    <details open>
+      <summary>▼ Tiền xử lý ảnh trước Detect</summary>
+      <div class="slider-grp">
+        <div class="slider-item">
+          <div class="slider-header"><span>Độ sáng:</span><b id="valBright">55</b></div>
+          <input id="slBright" type="range" min="0" max="100" value="55">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Tương phản:</span><b id="valContrast">125%</b></div>
+          <input id="slContrast" type="range" min="50" max="200" value="125">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Gamma (lớn = sáng vùng tối):</span><b id="valGamma">55%</b></div>
+          <input id="slGamma" type="range" min="10" max="150" value="55">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Bão hòa:</span><b id="valSat">100%</b></div>
+          <input id="slSat" type="range" min="0" max="200" value="100">
+        </div>
+        <div style="margin-top:4px;">
+          <button id="btnResetPre" class="ghost btn-sm" type="button">Mặc định (giữ nguyên ảnh)</button>
+        </div>
+        <div class="sub-note">
+          Áp lên ảnh camera ngay trước khi đưa vào model, lưu trên board (khởi động lại vẫn giữ). Mặc định = ảnh gốc, đúng như lúc train. Chỉnh xong bấm Run để chạy lại trên ảnh đã chụp; khung Kết quả hiện ảnh sau tiền xử lý.
+        </div>
+      </div>
+    </details>
+
+    <!-- CHINH CAMERA -->
+    <details>
+      <summary>▼ Chỉnh camera</summary>
+      <div class="slider-grp">
+        <div class="slider-item">
+          <div class="slider-header"><span>Độ sáng phơi sáng (AE):</span><b id="valAE">96</b></div>
+          <input id="slAE" type="range" min="0" max="255" value="96">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Bão hòa màu:</span><b id="valCamSat">100%</b></div>
+          <input id="slCamSat" type="range" min="0" max="200" value="100">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Chia clock cảm biến (CLKRC, nhỏ = nhiều FPS hơn):</span><b id="valCLKRC">1</b></div>
+          <input id="slCLKRC" type="range" min="0" max="15" value="1">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header"><span>Nén JPEG stream (lớn = nhẹ, nhanh hơn):</span><b id="valJPEG">35</b></div>
+          <input id="slJPEG" type="range" min="10" max="63" value="35">
+        </div>
+      </div>
+    </details>
   </section>
 
+  <!-- COT 3: KET QUA & PER-CLASS THRESHOLDS -->
   <section>
     <h2>Kết quả</h2>
     <div class="media-box">
-      <canvas id="cv" class="media" role="img" aria-label="Ảnh kết quả có bounding box"></canvas>
+      <canvas id="cv" class="media"></canvas>
       <div class="hint" id="cvHint">Chưa chạy</div>
     </div>
-    <div class="kv">
-      <span>Intent</span><b id="intent">–</b>
-      <span>Trả lời</span><b id="answer">–</b>
-      <span>Thời gian</span><span id="time">–</span>
+    
+    <div class="info-list">
+      <div class="info-item"><span>Câu đưa vào model (đã chuẩn hóa)</span><span id="txtNormQ">–</span></div>
+      <div class="info-item"><span>Intent</span><b id="txtIntent">–</b></div>
+      <div class="info-item"><span>Trả lời</span><b id="txtAnswer">–</b></div>
+      <div class="info-item"><span>Detect + Intent (trên board)</span><span id="txtOnBoard">–</span></div>
+      <div class="info-item"><span>Tổng từ lúc bấm Run (giới hạn 5 s)</span><span id="txtTotalTime">–</span></div>
+      <div class="info-item"><span>Chi tiết</span><span id="txtDetail">–</span></div>
     </div>
+
+    <!-- NGUONG SCORE THEO LOP -->
+    <details open>
+      <summary>▼ Ngưỡng score theo lớp</summary>
+      <div class="slider-grp" id="classThSliders">
+        <!-- Rendered by JS: bottle, cup, phone, book, mouse, box, toy_car -->
+      </div>
+      <div class="sub-note">
+        Box lớp c được giữ khi score &gt; ngưỡng của lớp c. Mặc định chọn trên ảnh OV7670 valid đã gán nhãn (tune_class_thresh.py), nhúng trong firmware; chỉnh ở đây chỉ có tác dụng tới khi khởi động lại.
+      </div>
+    </details>
+
     <table>
       <thead><tr><th>#</th><th>Đối tượng</th><th>Score</th></tr></thead>
       <tbody id="list"><tr><td colspan="3">Chưa chạy</td></tr></tbody>
     </table>
   </section>
 </main>
+
 <script>
 const W = 320, H = 240;
 const COLORS = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6'];
 const NAMES = ['bottle','cup','phone','book','mouse','box','toy_car'];
+const DEF_THRESH = [0.225, 0.350, 0.425, 0.275, 0.350, 0.350, 0.125];
+
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
-let img = null;   // Image hoac canvas (anh chup tu camera)
+const orig = $('orig'), octx = orig.getContext('2d');
+const cam = $('cam');
+let rawImg = null;  // image before preprocessing
+
+// Initialize Per-Class Sliders
+const sliderBox = $('classThSliders');
+NAMES.forEach((name, i) => {
+  const savedVal = localStorage.getItem(`th_${name}`) || DEF_THRESH[i].toFixed(3);
+  const div = document.createElement('div');
+  div.className = 'slider-item';
+  div.innerHTML = `
+    <div class="slider-header"><span>${name}:</span><b id="valTh_${i}">${savedVal}</b></div>
+    <input id="slTh_${i}" type="range" min="0.05" max="0.70" step="0.005" value="${savedVal}">
+  `;
+  sliderBox.appendChild(div);
+  div.querySelector('input').oninput = e => {
+    const v = parseFloat(e.target.value).toFixed(3);
+    $(`valTh_${i}`).textContent = v;
+    localStorage.setItem(`th_${name}`, v);
+  };
+});
+
+// Preprocessing Sliders Listeners
+['Bright','Contrast','Gamma','Sat'].forEach(k => {
+  const el = $('sl' + k);
+  const saved = localStorage.getItem('pre_' + k);
+  if (saved !== null) el.value = saved;
+  updatePreLabel(k);
+  el.oninput = () => {
+    updatePreLabel(k);
+    localStorage.setItem('pre_' + k, el.value);
+    if (rawImg) renderPreprocessedToOrig();
+  };
+});
+
+function updatePreLabel(k) {
+  const v = $('sl' + k).value;
+  $('val' + k).textContent = (k === 'Bright') ? v : v + '%';
+}
+
+$('btnResetPre').onclick = () => {
+  $('slBright').value = 50;
+  $('slContrast').value = 100;
+  $('slGamma').value = 100;
+  $('slSat').value = 100;
+  ['Bright','Contrast','Gamma','Sat'].forEach(k => {
+    updatePreLabel(k);
+    localStorage.removeItem('pre_' + k);
+  });
+  if (rawImg) renderPreprocessedToOrig();
+};
+
+function applyFilters(srcCanvas, dstCtx) {
+  const b = parseFloat($('slBright').value) - 50; // -50 to +50
+  const c = parseFloat($('slContrast').value) / 100.0; // contrast factor
+  const g = parseFloat($('slGamma').value) / 100.0; // gamma
+  const s = parseFloat($('slSat').value) / 100.0; // saturation
+
+  dstCtx.drawImage(srcCanvas, 0, 0, W, H);
+  if (b === 0 && c === 1.0 && g === 1.0 && s === 1.0) return;
+
+  const imgData = dstCtx.getImageData(0, 0, W, H);
+  const d = imgData.data;
+
+  // Precompute Gamma LUT
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    lut[i] = Math.min(255, Math.max(0, Math.round(255 * Math.pow(i / 255.0, 1.0 / g))));
+  }
+
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], gr = d[i+1], bl = d[i+2];
+    if (s !== 1.0) {
+      const gray = 0.299 * r + 0.587 * gr + 0.114 * bl;
+      r = gray + (r - gray) * s;
+      gr = gray + (gr - gray) * s;
+      bl = gray + (bl - gray) * s;
+    }
+    r = (r - 128) * c + 128 + b;
+    gr = (gr - 128) * c + 128 + b;
+    bl = (bl - 128) * c + 128 + b;
+    d[i]   = lut[Math.min(255, Math.max(0, Math.round(r)))];
+    d[i+1] = lut[Math.min(255, Math.max(0, Math.round(gr)))];
+    d[i+2] = lut[Math.min(255, Math.max(0, Math.round(bl)))];
+  }
+  dstCtx.putImageData(imgData, 0, 0);
+}
+
+function renderPreprocessedToOrig() {
+  orig.width = W; orig.height = H;
+  applyFilters(rawImg, octx);
+  $('origHint').hidden = true;
+  $('run').disabled = false;
+}
+
+function setImage(src, note) {
+  rawImg = src;
+  renderPreprocessedToOrig();
+  resetResult();
+  $('status').className = 'msg';
+  $('status').textContent = note;
+}
 
 function resetResult() {
-  ctx.clearRect(0, 0, cv.width, cv.height); $('cvHint').hidden = false;
-  $('intent').textContent = $('answer').textContent = $('time').textContent = '–';
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  $('cvHint').hidden = false;
+  $('txtNormQ').textContent = $('txtIntent').textContent = $('txtAnswer').textContent =
+    $('txtOnBoard').textContent = $('txtTotalTime').textContent = $('txtDetail').textContent = '–';
   $('list').innerHTML = '<tr><td colspan="3">Chưa chạy</td></tr>';
 }
 
-function setImage(src, note) {   // dua anh vao khung Anh goc (tu file hoac tu camera)
-  img = src;
-  const o = $('orig');
-  o.width = cv.width = Math.min(960, src.width); o.height = cv.height = Math.round(o.width * src.height / src.width);
-  o.getContext('2d').drawImage(src, 0, 0, o.width, o.height);
-  $('origHint').hidden = true;
-  resetResult();
-  $('run').disabled = false; $('status').className = 'msg'; $('status').textContent = note;
-}
-
-function draw(dets) {   // ve len anh ket qua rieng, anh goc giu nguyen
+function draw(dets) {
   $('cvHint').hidden = true;
-  ctx.drawImage(img, 0, 0, cv.width, cv.height);
-  ctx.lineWidth = 3; ctx.font = 'bold 16px system-ui';
+  cv.width = W; cv.height = H;
+  ctx.drawImage(orig, 0, 0, W, H);
+  ctx.lineWidth = 3;
+  ctx.font = 'bold 13px system-ui, sans-serif';
   for (const d of dets || []) {
     const col = COLORS[NAMES.indexOf(d.c) % COLORS.length];
-    const [x1, y1, x2, y2] = [d.b[0]*cv.width, d.b[1]*cv.height, d.b[2]*cv.width, d.b[3]*cv.height];
+    const x1 = d.b[0] * W, y1 = d.b[1] * H, x2 = d.b[2] * W, y2 = d.b[3] * H;
     ctx.strokeStyle = ctx.fillStyle = col;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    const t = `${d.c} ${(d.s*100).toFixed(0)}%`, tw = ctx.measureText(t).width + 8;
-    ctx.fillRect(x1, Math.max(0, y1 - 20), tw, 20);
-    ctx.fillStyle = '#fff'; ctx.fillText(t, x1 + 4, Math.max(15, y1 - 5));
+    const t = `${d.c} ${(d.s * 100).toFixed(0)}%`;
+    const tw = ctx.measureText(t).width + 6;
+    ctx.fillRect(x1, Math.max(0, y1 - 17), tw, 17);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(t, x1 + 3, Math.max(13, y1 - 4));
   }
 }
+
+// Camera Handling
+const camMsg = (t, err) => { $('camMsg').className = err ? 'msg err' : 'msg'; $('camMsg').textContent = t; };
+const camReady = () => !cam.hidden && cam.complete && cam.naturalWidth > 0;
+
+function captureCamToOrig() {
+  const c = document.createElement('canvas');
+  c.width = cam.naturalWidth || W; c.height = cam.naturalHeight || H;
+  c.getContext('2d').drawImage(cam, 0, 0, c.width, c.height);
+  setImage(c, `Ảnh từ Camera ${c.width}×${c.height}`);
+  $('camSave').disabled = false;
+}
+
+cam.onload = () => {
+  $('camHint').hidden = true;
+  $('camShot').disabled = false;
+  if ($('autoCam').checked) $('run').disabled = false;
+  camMsg('Camera live · QVGA 320×240');
+};
+
+cam.onerror = () => {
+  cam.hidden = true; $('camHint').hidden = false; $('camShot').disabled = true; $('camSave').disabled = true;
+  if (!rawImg) $('run').disabled = true;
+  camMsg('Không có camera (hoặc camera lỗi).', true);
+};
+
+$('camOn').onclick = () => {
+  cam.hidden = false; camMsg('Đang kết nối camera...');
+  cam.src = `http://${location.hostname}:81/stream?${Date.now()}`;
+};
+
+$('camOff').onclick = () => {
+  cam.removeAttribute('src'); cam.hidden = true; $('camHint').hidden = false;
+  $('camShot').disabled = true; $('camSave').disabled = true;
+  if (!rawImg) $('run').disabled = true;
+  camMsg('Đã dừng.');
+};
+
+$('camShot').onclick = () => {
+  if (camReady()) {
+    $('autoCam').checked = false;
+    captureCamToOrig();
+  }
+};
+
+$('camSave').onclick = () => {
+  if (!rawImg) return;
+  const a = document.createElement('a');
+  a.href = orig.toDataURL('image/jpeg', 0.92);
+  a.download = `capture_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+  a.click();
+};
 
 $('file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -140,93 +376,72 @@ $('file').onchange = e => {
   im.src = URL.createObjectURL(f);
 };
 
-// Camera OV7670 live (MJPEG cong 81, co header CORS -> chup frame vao canvas duoc)
-const cam = new Image();
-cam.className = 'media'; cam.alt = 'Camera OV7670'; cam.crossOrigin = 'anonymous'; cam.hidden = true;
-$('camBox').prepend(cam);
-const camMsg = (t, err) => { $('camMsg').className = err ? 'msg err' : 'msg'; $('camMsg').textContent = t; };
-const camReady = () => !cam.hidden && cam.complete && cam.naturalWidth > 0;
-function captureCamToOrig() {
-  const c = document.createElement('canvas');
-  c.width = cam.naturalWidth || W; c.height = cam.naturalHeight || H;
-  c.getContext('2d').drawImage(cam, 0, 0, c.width, c.height);
-  setImage(c, `Ảnh từ Camera ${c.width}×${c.height}`);
-}
-cam.onload = () => {
-  $('camHint').hidden = true; $('camShot').disabled = false; $('camUse').disabled = false;
-  if ($('autoCam').checked) $('run').disabled = false;
-  camMsg('Camera live · QVGA 320×240');
-};
-cam.onerror = () => {
-  cam.hidden = true; $('camHint').hidden = false; $('camShot').disabled = true; $('camUse').disabled = true;
-  if (!img) $('run').disabled = true;
-  camMsg('Không có camera (hoặc camera lỗi).', true);
-};
-$('camOn').onclick = () => {
-  cam.hidden = false; camMsg('Đang kết nối camera...');
-  cam.src = `http://${location.hostname}:81/stream?${Date.now()}`;
-};
-$('camOff').onclick = () => {
-  cam.removeAttribute('src'); cam.hidden = true; $('camHint').hidden = false;
-  $('camShot').disabled = true; $('camUse').disabled = true;
-  if (!img) $('run').disabled = true;
-  camMsg('Đã dừng.');
-};
-$('camUse').onclick = () => { if (camReady()) { $('autoCam').checked = false; captureCamToOrig(); } };
-$('autoCam').onchange = () => {
-  if ($('autoCam').checked) $('run').disabled = !camReady() && !img;
-  else $('run').disabled = !img;
-};
-$('camShot').onclick = () => {   // chi chup frame dang hien va luu file, khong dua vao model
-  const c = document.createElement('canvas');
-  c.width = cam.naturalWidth || W; c.height = cam.naturalHeight || H;
-  c.getContext('2d').drawImage(cam, 0, 0, c.width, c.height);
-  c.toBlob(b => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = `camera_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
-    a.click(); URL.revokeObjectURL(a.href);
-    camMsg(`Đã chụp ${c.width}×${c.height}: ${a.download}`);
-  }, 'image/jpeg', 0.92);
-};
+// Start camera stream automatically on page load
 $('camOn').onclick();
 
-$('confSlider').oninput = e => {
-  $('confVal').textContent = parseFloat(e.target.value).toFixed(2);
-};
-
+// Run Inference
 $('run').onclick = async () => {
   if ($('autoCam').checked && camReady()) captureCamToOrig();
-  if (!img) { $('status').className = 'msg err'; $('status').textContent = 'Chưa có ảnh hoặc camera chưa sẵn sàng.'; return; }
-  $('run').disabled = true; $('status').className = 'msg'; $('status').textContent = 'Đang chạy...';
+  if (!rawImg) {
+    $('status').className = 'msg err';
+    $('status').textContent = 'Chưa có ảnh: bấm "Chụp ảnh" ở khung Camera';
+    return;
+  }
+
+  $('run').disabled = true;
+  $('status').className = 'msg';
+  $('status').textContent = 'Đang chạy...';
+  const t_start = performance.now();
+
   try {
-    // resize kieu stretch ve 320x240 giong cv2.resize trong notebook
-    const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
-    const octx = oc.getContext('2d'); octx.drawImage(img, 0, 0, W, H);
-    const rgba = octx.getImageData(0, 0, W, H).data, rgb = new Uint8Array(W * H * 3);
-    for (let i = 0, j = 0; i < rgba.length; i += 4) { rgb[j++] = rgba[i]; rgb[j++] = rgba[i+1]; rgb[j++] = rgba[i+2]; }
-    // vocab TextCNN la tieng Viet khong dau
+    // 1. Render preprocessed pixels into 320x240
+    renderPreprocessedToOrig();
+    const rgba = octx.getImageData(0, 0, W, H).data;
+    const rgb = new Uint8Array(W * H * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4) {
+      rgb[j++] = rgba[i];
+      rgb[j++] = rgba[i+1];
+      rgb[j++] = rgba[i+2];
+    }
+
+    // 2. Normalize question
     const q = $('q').value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
       .replace(/[^\x20-\x7e]/g, ' ').slice(0, 500);
-    const body = new Uint8Array(rgb.length + q.length); body.set(rgb); body.set(new TextEncoder().encode(q), rgb.length);
+    const body = new Uint8Array(rgb.length + q.length);
+    body.set(rgb);
+    body.set(new TextEncoder().encode(q), rgb.length);
 
-    const conf = $('confSlider').value || '0.26';
-    const r = await fetch(`/run?conf=${conf}`, { method: 'POST', body });
+    // 3. Collect per-class thresholds
+    const thArr = NAMES.map((_, i) => parseFloat($(`slTh_${i}`).value).toFixed(3));
+    const thStr = thArr.join(',');
+
+    const r = await fetch(`/run?th=${thStr}`, { method: 'POST', body });
     if (!r.ok) throw new Error(await r.text());
     const j = await r.json();
+
+    const t_total = Math.round(performance.now() - t_start);
+
+    // 4. Update UI Results
     draw(j.dets);
-    $('intent').textContent = j.intent || '–';
-    $('answer').textContent = j.answer || '–';
-    const totalMs = (j.ms_det || 0) + (j.ms_intent || 0);
-    $('time').textContent = `Tổng ${totalMs} ms (detect ${j.ms_det} ms · intent ${j.ms_intent} ms)`;
+    $('txtNormQ').textContent = j.norm_q || (q.trim() ? q.trim() : '–');
+    $('txtIntent').textContent = j.intent || '–';
+    $('txtAnswer').textContent = j.answer || '–';
+    $('txtOnBoard').textContent = `${(j.ms_det || 0) + (j.ms_intent || 0)} ms (detect ${j.ms_det || 0} ms, intent ${j.ms_intent || 0} ms)`;
+    $('txtTotalTime').textContent = `${t_total} ms`;
+    $('txtDetail').textContent = `${j.dets.length} đối tượng`;
+
     $('list').innerHTML = j.dets.length ? '' : '<tr><td colspan="3">Không phát hiện đối tượng</td></tr>';
     j.dets.forEach((d, i) => {
       const tr = $('list').insertRow();
-      tr.insertCell().textContent = i + 1; tr.insertCell().textContent = d.c; tr.insertCell().textContent = d.s.toFixed(3);
+      tr.insertCell().textContent = i + 1;
+      tr.insertCell().textContent = d.c;
+      tr.insertCell().textContent = d.s.toFixed(3);
     });
-    $('status').textContent = '';
+
+    $('status').textContent = 'Xong!';
   } catch (e) {
-    $('status').className = 'msg err'; $('status').textContent = 'Lỗi: ' + e.message;
+    $('status').className = 'msg err';
+    $('status').textContent = 'Lỗi: ' + e.message;
   }
   $('run').disabled = false;
 };

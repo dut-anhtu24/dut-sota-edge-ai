@@ -33,8 +33,8 @@ static float box_iou(const det_t *a, const det_t *b)
     return u > 0 ? inter / u : 0;
 }
 
-/* = decode_boxes + softmax + batched_nms trong baseline.ipynb */
-int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out, int max)
+/* = decode_boxes + BCE sigmoid + per-class thresholding + batched_nms */
+int decode_grid_thresh(const float *g, int H, int W, const float *class_th, float iou, det_t *out, int max)
 {
     const int C = 5 + NUM_CLASSES;
     int cap = H * W;
@@ -49,7 +49,8 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
             int best = 0;
             for (int k = 1; k < NUM_CLASSES; k++) if (v[5 + k] > v[5 + best]) best = k;
             float score = sig(v[0]) * sig(v[5 + best]);
-            if (score < conf || n >= limit) continue;
+            float th = class_th ? class_th[best] : 0.25f;
+            if (score < th || n >= limit) continue;
             float cx = (x + v[1]) / W, cy = (y + v[2]) / H;
             float w = fmaxf(0.02f, fminf(1.0f, v[3]));
             float h = fmaxf(0.02f, fminf(1.0f, v[4]));
@@ -68,6 +69,13 @@ int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out,
     }
     free(buf);
     return keep;
+}
+
+int decode_grid(const float *g, int H, int W, float conf, float iou, det_t *out, int max)
+{
+    float th[NUM_CLASSES];
+    for (int i = 0; i < NUM_CLASSES; i++) th[i] = conf;
+    return decode_grid_thresh(g, H, W, th, iou, out, max);
 }
 
 void normalize_text(char *s)
